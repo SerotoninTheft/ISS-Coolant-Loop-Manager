@@ -339,7 +339,7 @@ with tab_learn:
         """
     )
     st.markdown("The water-to-ammonia heat exchanger is the coupling between the two loops—not an evaporator or condenser. Heat moves through its walls; the water and ammonia stay in separate circuits.")
-    st.caption("Terminology note: the NASA references below use IATCS, EATCS, and heat exchanger. I could not verify “SSSF” as the name of this ISS component from those sources.")
+    st.caption("Terminology note: the NASA references below use IATCS, EATCS, and heat exchanger.")
     st.markdown("#### What changes when you move a control?")
     st.markdown(
         """

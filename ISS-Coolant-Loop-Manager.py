@@ -31,7 +31,7 @@ SCENARIOS = {
     "Radiator section unavailable": {
         "load": 15.0,
         "target": 11.0,
-        "brief": "A radiator panel is unavailable. Rebalance circulation and the SSSF bypass to protect heat rejection.",
+        "brief": "A radiator panel is unavailable. Rebalance circulation and the heat-exchanger bypass to protect heat rejection.",
         "water": 84,
         "ammonia": 84,
         "radiator": 68,
@@ -114,14 +114,14 @@ def simulate(load, target, water_pump, ammonia_pump, radiator, bypass):
     water_base_pressure = 260 + water_pump * 1.15
     ammonia_base_pressure = 1550 + ammonia_pump * 4.0
     water_stations = [
-        ("Cabin return", return_temp, water_base_pressure - 24, "water"),
-        ("Pump discharge", return_temp + 0.5, water_base_pressure, "water"),
-        ("SSSF · water side", supply_temp + 2.0, water_base_pressure - 31, "water"),
-        ("Cabin supply", supply_temp, water_base_pressure - 38, "water"),
+        ("IATCS load return", return_temp, water_base_pressure - 24, "water"),
+        ("IATCS pump discharge", return_temp + 0.5, water_base_pressure, "water"),
+        ("Heat exchanger · water side", supply_temp + 2.0, water_base_pressure - 31, "water"),
+        ("IATCS load supply", supply_temp, water_base_pressure - 38, "water"),
     ]
     ammonia_stations = [
-        ("SSSF · ammonia side", ammonia_warm, ammonia_base_pressure - 22, "ammonia"),
-        ("Pump discharge", ammonia_warm + 0.4, ammonia_base_pressure, "ammonia"),
+        ("Heat exchanger · ammonia side", ammonia_warm, ammonia_base_pressure - 22, "ammonia"),
+        ("EATCS pump discharge", ammonia_warm + 0.4, ammonia_base_pressure, "ammonia"),
         ("Radiator inlet", ammonia_warm + 1.2, ammonia_base_pressure - 65, "ammonia"),
         ("Radiator outlet", ammonia_cold, ammonia_base_pressure - 110, "ammonia"),
     ]
@@ -163,14 +163,14 @@ def simulate(load, target, water_pump, ammonia_pump, radiator, bypass):
 def render_loop_svg(result):
     """Draw the paired circulation paths and place compact live telemetry on each node."""
     x_positions = [92, 320, 548, 776]
-    water_labels = ["Cabin return", "Pump discharge", "SSSF · water side", "Cabin supply"]
-    ammonia_labels = ["SSSF · ammonia side", "Pump discharge", "Radiator inlet", "Radiator outlet"]
+    water_labels = ["IATCS load return", "Water pump discharge", "Heat exchanger · water", "IATCS load supply"]
+    ammonia_labels = ["Heat exchanger · ammonia", "Ammonia pump discharge", "Radiator inlet", "Radiator outlet"]
     width, height = 870, 318
     svg = [
         f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="Interactive schematic of the station water and ammonia coolant loops">',
         '<defs><marker id="arrowW" markerWidth="8" markerHeight="8" refX="5" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#68e0c1"/></marker><marker id="arrowA" markerWidth="8" markerHeight="8" refX="5" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#6bb7ff"/></marker></defs>',
         '<path d="M92 93 H776" fill="none" stroke="#68e0c1" stroke-width="4" stroke-linecap="round" marker-end="url(#arrowW)"/>',
-        '<path d="M776 225 H92" fill="none" stroke="#6bb7ff" stroke-width="4" stroke-linecap="round" marker-end="url(#arrowA)"/>',
+        '<path d="M92 225 H776" fill="none" stroke="#6bb7ff" stroke-width="4" stroke-linecap="round" marker-end="url(#arrowA)"/>',
         '<text x="20" y="98" fill="#68e0c1" font-size="12" font-family="DM Mono,monospace">WATER</text>',
         '<text x="20" y="230" fill="#6bb7ff" font-size="12" font-family="DM Mono,monospace">NH₃</text>',
     ]
@@ -190,7 +190,7 @@ def render_loop_svg(result):
     svg.extend(
         [
             '<rect x="287" y="278" width="294" height="27" rx="13" fill="#14262d" stroke="#2a424a"/>',
-            '<text x="434" y="296" text-anchor="middle" fill="#a5bbc0" font-size="11" font-family="DM Mono,monospace">SSSF · paired heat-transfer interface</text>',
+            '<text x="434" y="296" text-anchor="middle" fill="#a5bbc0" font-size="11" font-family="DM Mono,monospace">Heat exchanger · water / ammonia interface</text>',
             "</svg>",
         ]
     )
@@ -212,7 +212,7 @@ with st.sidebar:
         water_pump = st.slider("Water-loop pump", 40, 100, scenario["water"], format="%d%%")
         ammonia_pump = st.slider("Ammonia-loop pump", 40, 100, scenario["ammonia"], format="%d%%")
         radiator = st.slider("Radiator availability", 40, 100, scenario["radiator"], format="%d%%")
-        bypass = st.slider("SSSF bypass", 0, 60, scenario["bypass"], format="%d%%")
+        bypass = st.slider("Heat-exchanger bypass", 0, 60, scenario["bypass"], format="%d%%")
         submitted = st.form_submit_button("Run thermal check", use_container_width=True)
 
 if "best_score" not in st.session_state:
@@ -239,7 +239,7 @@ st.markdown(
       <div>
         <div class="eyebrow">ISS thermal systems · interactive learning lab</div>
         <div class="hero-title">THERMAL OPS<span style="color:#68e0c1"> / </span>Coolant loop manager</div>
-        <div class="hero-sub">Balance the water and ammonia circuits, move heat across the SSSF, and keep the station's thermal margin in the green.</div>
+        <div class="hero-sub">Balance the water and ammonia circuits, move heat across the heat exchanger, and keep the station's thermal margin in the green.</div>
       </div>
       <div class="live-pill">● &nbsp; SIMULATION ONLINE</div>
     </div>
@@ -253,7 +253,7 @@ status_text = (
     if result["margin"] >= 0
     else "MARGIN LOW · Adjust one or more controls to meet the mission cooling target."
     if result["margin"] >= -2
-    else "THERMAL ALERT · Heat rejection is below target. Prioritize radiator capacity and SSSF flow."
+    else "THERMAL ALERT · Heat rejection is below target. Prioritize radiator capacity and loop flow."
 )
 
 tab_ops, tab_learn, tab_log = st.tabs(["COMMAND DECK", "LEARN THE LOOPS", "MISSION LOG"])
@@ -281,7 +281,7 @@ with tab_ops:
             <div class="signal"><span class="dot"></span>LIVE MODEL</div>
           </div>
           {render_loop_svg(result)}
-          <div class="legend"><span><i class="swatch" style="background:#68e0c1"></i>WATER · internal loop</span><span><i class="swatch" style="background:#6bb7ff"></i>AMMONIA · external loop</span><span>SSSF = heat-transfer interface</span></div>
+          <div class="legend"><span><i class="swatch" style="background:#68e0c1"></i>WATER · internal loop</span><span><i class="swatch" style="background:#6bb7ff"></i>AMMONIA · external loop</span><span>Heat exchanger · loop-to-loop transfer</span></div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -299,7 +299,7 @@ with tab_ops:
 
 with tab_learn:
     st.markdown("### Follow the heat")
-    st.markdown('<div class="small-copy">Think of the system as two coupled circuits: the water loop carries heat from the station side; the ammonia loop carries that heat onward to the radiator. The SSSF is represented here as their shared heat-transfer interface.</div>', unsafe_allow_html=True)
+    st.markdown('<div class="small-copy">At a high level, the internal water-based IATCS collects heat and the external ammonia-based EATCS rejects it through radiator panels. They exchange heat across a heat exchanger without mixing fluids. The real system has multiple branches and redundant loops; this game simplifies it to one water path and one ammonia path.</div>', unsafe_allow_html=True)
     st.markdown("")
     a, b = st.columns(2)
     with a:
@@ -308,8 +308,8 @@ with tab_learn:
             <div class="panel">
               <div class="eyebrow">01 / Internal-side circuit</div>
               <h3>Water loop</h3>
-              <p class="small-copy">Warm return fluid reaches the heat-transfer interface. After transferring heat across the SSSF, cooled supply fluid returns toward the station load.</p>
-              <div class="mono" style="color:#68e0c1;font-size:.74rem">CABIN RETURN → PUMP → SSSF → CABIN SUPPLY</div>
+              <p class="small-copy">Water carries heat away from station equipment and reaches the water side of the interloop heat exchanger. Cooler water then circulates back toward the loads.</p>
+              <div class="mono" style="color:#68e0c1;font-size:.74rem">EQUIPMENT LOADS → WATER PUMP → HEAT EXCHANGER → LOADS</div>
             </div>
             """,
             unsafe_allow_html=True,
@@ -320,23 +320,42 @@ with tab_learn:
             <div class="panel">
               <div class="eyebrow">02 / External-side circuit</div>
               <h3>Ammonia loop</h3>
-              <p class="small-copy">The ammonia-side circuit receives heat at the SSSF and transports it to the radiator. Radiator availability and pump circulation constrain the modelled rejection capacity.</p>
-              <div class="mono" style="color:#6bb7ff;font-size:.74rem">SSSF → PUMP → RADIATOR → SSSF</div>
+              <p class="small-copy">The ammonia side receives that heat, and its pump circulates ammonia through radiator panels where heat is radiated to space. The ammonia remains single-phase in this loop.</p>
+              <div class="mono" style="color:#6bb7ff;font-size:.74rem">HEAT EXCHANGER → AMMONIA PUMP → RADIATOR → HEAT EXCHANGER</div>
             </div>
             """,
             unsafe_allow_html=True,
         )
     st.markdown("")
+    st.markdown("#### ISS loops vs. a vapor-compression refrigerator")
+    st.markdown(
+        """
+        | Refrigerator component | Closest ISS function | Important difference |
+        |---|---|---|
+        | Compressor | A pump in each coolant circuit | The pumps circulate liquid; they do not compress refrigerant vapor. |
+        | Evaporator | Equipment cold plates / air heat exchangers collect station heat | Heat is carried by the fluid warming up; there is no boiling evaporator in this simplified ISS path. |
+        | Condenser | External ammonia radiator panels | The radiator emits heat to space; it does not condense ammonia vapor. |
+        | Expansion valve | No direct equivalent | Control and bypass valves route or regulate flow, but do not throttle fluid to create a two-phase refrigeration cycle. |
+        """
+    )
+    st.markdown("The water-to-ammonia heat exchanger is the coupling between the two loops—not an evaporator or condenser. Heat moves through its walls; the water and ammonia stay in separate circuits.")
+    st.caption("Terminology note: the NASA references below use IATCS, EATCS, and heat exchanger. I could not verify “SSSF” as the name of this ISS component from those sources.")
     st.markdown("#### What changes when you move a control?")
     st.markdown(
         """
         - **Pump settings** increase modeled flow and improve the heat-transfer capacity, with diminishing returns.
-        - **SSSF bypass** routes more flow around the heat-transfer interface; more bypass lowers modeled transfer.
+        - **Heat-exchanger bypass** routes more flow around the exchanger; more bypass lowers modeled transfer.
         - **Radiator availability** changes how much heat the external loop can reject.
         - **Thermal margin** is the heat transferred minus the mission target. A non-negative margin earns a target-achieved result.
         """
     )
-    st.info("This is a conceptual classroom model, not a validated thermodynamic solver. Real systems require property tables, phase/state constraints, component maps, and mission-specific limits.")
+    st.markdown(
+        """
+        **NASA background:** [IATCS description and its water/ammonia heat-exchanger interface](https://ntrs.nasa.gov/citations/20110010958) ·
+        [EATCS Port/Starboard ammonia loops described as single-phase and mechanically pumped](https://ntrs.nasa.gov/citations/20220003097)
+        """
+    )
+    st.info("This is a conceptual classroom model, not a validated thermodynamic solver or ISS diagram. Real systems require property tables, phase/state constraints, component maps, and mission-specific limits.")
 
 with tab_log:
     st.markdown("### Flight director's log")
@@ -347,4 +366,4 @@ with tab_log:
     log_cols[1].metric("Best score", f'{st.session_state.best_score} / 100')
     log_cols[2].metric("Checks run", st.session_state.runs)
     st.markdown("#### Operator reflection")
-    st.markdown("Use the station telemetry to explain where pressure drops occur, how temperature changes across the SSSF, and which actuator most effectively restores thermal margin.")
+    st.markdown("Use the station telemetry to explain where pressure drops occur, how temperature changes across the heat exchanger, and which actuator most effectively restores thermal margin.")

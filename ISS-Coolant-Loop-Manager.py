@@ -1,3 +1,5 @@
+import random
+
 import streamlit as st
 
 
@@ -38,6 +40,98 @@ SCENARIOS = {
         "bypass": 5,
     },
 }
+
+PROPERTY_TABLES = {
+    "Water": {
+        "pressure_kpa": 300,
+        "phase": "single-phase liquid",
+        "reference_note": "Rounded values; h is referenced to 0 kJ/kg at 0°C.",
+        "rows": [
+            (0.0, 0.0),
+            (10.0, 42.0),
+            (20.0, 83.9),
+            (30.0, 125.7),
+            (40.0, 167.5),
+            (50.0, 209.3),
+            (60.0, 251.1),
+            (70.0, 293.0),
+            (80.0, 334.9),
+        ],
+    },
+    "Ammonia": {
+        "pressure_kpa": 1800,
+        "phase": "single-phase liquid",
+        "reference_note": "Rounded values; h is referenced to 0 kJ/kg at −20°C.",
+        "rows": [
+            (-20.0, 0.0),
+            (-10.0, 47.3),
+            (0.0, 94.7),
+            (10.0, 142.2),
+            (20.0, 189.9),
+            (30.0, 237.8),
+            (40.0, 285.9),
+        ],
+    },
+}
+
+SFEE_PROBLEMS = [
+    {
+        "title": "Water-side exchanger outlet",
+        "story": "Water enters the heat exchanger warm. The exchanger removes 5.0 kW from this stream. Find the outlet temperature.",
+        "fluid": "Water",
+        "inlet_c": 27.0,
+        "mass_flow": 0.40,
+        "heat_into_kw": -5.0,
+        "unknown": "outlet_temperature",
+        "unknown_label": "Outlet temperature, T₂",
+        "unit": "°C",
+        "step": 0.1,
+        "format": "%.1f",
+        "tolerance": 0.35,
+    },
+    {
+        "title": "Ammonia radiator duty",
+        "story": "Ammonia cools from 22°C to 14°C through a radiator at 0.32 kg/s. Calculate the heat-rejection rate.",
+        "fluid": "Ammonia",
+        "inlet_c": 22.0,
+        "outlet_c": 14.0,
+        "mass_flow": 0.32,
+        "unknown": "heat_rejected",
+        "unknown_label": "Heat rejected, Q̇out",
+        "unit": "kW",
+        "step": 0.1,
+        "format": "%.1f",
+        "tolerance": 0.15,
+    },
+    {
+        "title": "Required ammonia circulation",
+        "story": "The ammonia stream must cool from 30°C to 18°C while rejecting 8.0 kW. Find the required mass-flow rate.",
+        "fluid": "Ammonia",
+        "inlet_c": 30.0,
+        "outlet_c": 18.0,
+        "heat_into_kw": -8.0,
+        "unknown": "mass_flow",
+        "unknown_label": "Required mass flow, ṁ",
+        "unit": "kg/s",
+        "step": 0.001,
+        "format": "%.3f",
+        "tolerance": 0.008,
+    },
+    {
+        "title": "Water-side heat pickup",
+        "story": "Water warms from 21°C to 36°C while passing station equipment at 0.45 kg/s. Calculate the heat added to the water.",
+        "fluid": "Water",
+        "inlet_c": 21.0,
+        "outlet_c": 36.0,
+        "mass_flow": 0.45,
+        "unknown": "heat_added",
+        "unknown_label": "Heat added, Q̇in",
+        "unit": "kW",
+        "step": 0.1,
+        "format": "%.1f",
+        "tolerance": 0.15,
+    },
+]
 
 st.markdown(
     """
@@ -160,6 +254,103 @@ def simulate(load, target, water_pump, ammonia_pump, radiator, bypass):
     }
 
 
+def interpolate_enthalpy(fluid, temperature_c):
+    rows = PROPERTY_TABLES[fluid]["rows"]
+    if not rows[0][0] <= temperature_c <= rows[-1][0]:
+        raise ValueError(f"{temperature_c}°C is outside the {fluid} reference table.")
+    for (t_low, h_low), (t_high, h_high) in zip(rows, rows[1:]):
+        if t_low <= temperature_c <= t_high:
+            fraction = (temperature_c - t_low) / (t_high - t_low)
+            enthalpy = h_low + fraction * (h_high - h_low)
+            return enthalpy, (t_low, h_low, t_high, h_high, fraction)
+    return rows[-1][1], (*rows[-1], *rows[-1], 0.0)
+
+
+def interpolate_temperature(fluid, enthalpy):
+    rows = PROPERTY_TABLES[fluid]["rows"]
+    if not rows[0][1] <= enthalpy <= rows[-1][1]:
+        raise ValueError(f"{enthalpy} kJ/kg is outside the {fluid} reference table.")
+    for (t_low, h_low), (t_high, h_high) in zip(rows, rows[1:]):
+        if h_low <= enthalpy <= h_high:
+            fraction = (enthalpy - h_low) / (h_high - h_low)
+            temperature = t_low + fraction * (t_high - t_low)
+            return temperature, (t_low, h_low, t_high, h_high, fraction)
+    return rows[-1][0], (*rows[-1], *rows[-1], 0.0)
+
+
+def solve_sfee_problem(problem):
+    fluid = problem["fluid"]
+    h_in, in_bracket = interpolate_enthalpy(fluid, problem["inlet_c"])
+    unknown = problem["unknown"]
+    steps = [
+        enthalpy_interpolation_step("h₁", problem["inlet_c"], in_bracket, h_in)
+    ]
+
+    if unknown == "outlet_temperature":
+        h_out = h_in + problem["heat_into_kw"] / problem["mass_flow"]
+        temperature, out_bracket = interpolate_temperature(fluid, h_out)
+        steps.extend(
+            [
+                f"h₂ = h₁ + Q̇/ṁ = {h_in:.2f} + ({problem['heat_into_kw']:.2f}/{problem['mass_flow']:.3f}) = {h_out:.2f} kJ/kg",
+                temperature_interpolation_step("T₂", h_out, out_bracket, temperature),
+            ]
+        )
+        return temperature, steps, (h_in, h_out)
+
+    h_out, out_bracket = interpolate_enthalpy(fluid, problem["outlet_c"])
+    delta_h = h_out - h_in
+    steps.append(enthalpy_interpolation_step("h₂", problem["outlet_c"], out_bracket, h_out))
+    if unknown == "heat_rejected":
+        heat_rejected = -problem["mass_flow"] * delta_h
+        steps.append(
+            f"Q̇out = −ṁ(h₂ − h₁) = −{problem['mass_flow']:.3f}({delta_h:.2f}) = {heat_rejected:.2f} kW"
+        )
+        return heat_rejected, steps, (h_in, h_out)
+    if unknown == "mass_flow":
+        mass_flow = problem["heat_into_kw"] / delta_h
+        steps.append(
+            f"ṁ = Q̇/(h₂ − h₁) = {problem['heat_into_kw']:.2f}/({delta_h:.2f}) = {mass_flow:.3f} kg/s"
+        )
+        return mass_flow, steps, (h_in, h_out)
+    heat_added = problem["mass_flow"] * delta_h
+    steps.append(
+        f"Q̇in = ṁ(h₂ − h₁) = {problem['mass_flow']:.3f}({delta_h:.2f}) = {heat_added:.2f} kW"
+    )
+    return heat_added, steps, (h_in, h_out)
+
+
+def enthalpy_interpolation_step(label, temperature, bracket, enthalpy):
+    t_low, h_low, t_high, h_high, fraction = bracket
+    return (
+        f"{label} = {h_low:.2f} + ({temperature:.1f}−{t_low:.1f})/"
+        f"({t_high:.1f}−{t_low:.1f}) × ({h_high:.2f}−{h_low:.2f}) "
+        f"= {enthalpy:.2f} kJ/kg (interpolation fraction {fraction:.3f})"
+    )
+
+
+def temperature_interpolation_step(label, enthalpy, bracket, temperature):
+    t_low, h_low, t_high, h_high, fraction = bracket
+    return (
+        f"{label} = {t_low:.1f} + ({enthalpy:.2f}−{h_low:.2f})/"
+        f"({h_high:.2f}−{h_low:.2f}) × ({t_high:.1f}−{t_low:.1f}) "
+        f"= {temperature:.2f}°C (interpolation fraction {fraction:.3f})"
+    )
+
+
+def advance_sfee_challenge():
+    order = st.session_state.sfee_problem_order
+    position = st.session_state.sfee_problem_position + 1
+    if position >= len(order):
+        order = list(range(len(SFEE_PROBLEMS)))
+        random.shuffle(order)
+        position = 0
+    st.session_state.sfee_problem_order = order
+    st.session_state.sfee_problem_position = position
+    st.session_state.sfee_feedback = None
+    st.session_state.sfee_current_attempts = 0
+    st.session_state.sfee_answer = 0.0
+
+
 def render_loop_svg(result):
     """Draw the paired circulation paths and place compact live telemetry on each node."""
     x_positions = [92, 320, 548, 776]
@@ -233,6 +424,18 @@ result = simulate(
 )
 st.session_state.best_score = max(st.session_state.best_score, result["score"])
 
+if "sfee_problem_order" not in st.session_state:
+    problem_order = list(range(len(SFEE_PROBLEMS)))
+    random.shuffle(problem_order)
+    st.session_state.sfee_problem_order = problem_order
+    st.session_state.sfee_problem_position = 0
+    st.session_state.sfee_feedback = None
+    st.session_state.sfee_solved = 0
+    st.session_state.sfee_attempts = 0
+    st.session_state.sfee_streak = 0
+    st.session_state.sfee_current_attempts = 0
+    st.session_state.sfee_answer = 0.0
+
 st.markdown(
     f"""
     <div class="hero">
@@ -256,7 +459,9 @@ status_text = (
     else "THERMAL ALERT · Heat rejection is below target. Prioritize radiator capacity and loop flow."
 )
 
-tab_ops, tab_learn, tab_log = st.tabs(["COMMAND DECK", "LEARN THE LOOPS", "MISSION LOG"])
+tab_ops, tab_learn, tab_sfee, tab_log = st.tabs(
+    ["COMMAND DECK", "LEARN THE LOOPS", "SFEE CHALLENGE", "MISSION LOG"]
+)
 with tab_ops:
     st.markdown(f'<div class="status {status_class}"><span class="mono">{status_text}</span></div>', unsafe_allow_html=True)
     top = st.columns(4)
@@ -356,6 +561,122 @@ with tab_learn:
         """
     )
     st.info("This is a conceptual classroom model, not a validated thermodynamic solver or ISS diagram. Real systems require property tables, phase/state constraints, component maps, and mission-specific limits.")
+
+with tab_sfee:
+    position = st.session_state.sfee_problem_position
+    problem = SFEE_PROBLEMS[st.session_state.sfee_problem_order[position]]
+    expected, worked_steps, enthalpies = solve_sfee_problem(problem)
+    table = PROPERTY_TABLES[problem["fluid"]]
+
+    st.markdown("### Steady-flow problem set")
+    st.markdown(
+        "Each round gives you a control-volume problem and one unknown to calculate. Interpolate the fluid enthalpy from the reference table, apply the steady-flow energy equation, then enter the value you would set."
+    )
+    st.markdown(
+        "For a real fluid, **h = u + Pv** is obtained from its state—pressure, temperature, and phase—using property data or an equation of state. These exercises hold pressure and phase fixed, so the included table reduces that lookup to h(T); the rounded values are for practice, not certified ISS data."
+    )
+    score_cols = st.columns(3)
+    score_cols[0].metric("Problems solved", st.session_state.sfee_solved)
+    score_cols[1].metric("Current streak", st.session_state.sfee_streak)
+    score_cols[2].metric("Attempts", st.session_state.sfee_attempts)
+
+    st.progress((position + 1) / len(SFEE_PROBLEMS), text=f"Problem {position + 1} of {len(SFEE_PROBLEMS)} in this shuffled set")
+    st.markdown(
+        f"""
+        <div class="panel">
+          <div class="eyebrow">CASE {position + 1:02d} · {problem["fluid"].upper()} LOOP</div>
+          <h3>{problem["title"]}</h3>
+          <p class="small-copy">{problem["story"]}</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown("#### Given")
+    given = st.columns(4)
+    given[0].metric("Fluid", problem["fluid"])
+    given[1].metric("Reference pressure", f'{table["pressure_kpa"]} kPa')
+    given[2].metric("Inlet temperature", f'{problem["inlet_c"]:.1f} °C')
+    if "mass_flow" in problem:
+        given[3].metric("Mass flow", f'{problem["mass_flow"]:.3f} kg/s')
+    else:
+        given[3].metric("Outlet temperature", f'{problem["outlet_c"]:.1f} °C')
+
+    if "outlet_c" in problem:
+        st.caption(f'Additional given: outlet temperature = {problem["outlet_c"]:.1f} °C.')
+    if "heat_into_kw" in problem:
+        heat_word = "heat removed from the stream" if problem["heat_into_kw"] < 0 else "heat added to the stream"
+        st.caption(f'{heat_word.capitalize()} = {abs(problem["heat_into_kw"]):.1f} kW.')
+    st.markdown(f'**Find:** {problem["unknown_label"]} in **{problem["unit"]}**.')
+
+    with st.expander(f'Open {problem["fluid"].lower()} enthalpy lookup table'):
+        st.caption(
+            f'{table["phase"].capitalize()} at the fixed reference pressure of '
+            f'{table["pressure_kpa"]} kPa. {table["reference_note"]} '
+            "Values are rounded instructional data; interpolate linearly between adjacent temperatures."
+        )
+        st.dataframe(
+            [
+                {"Temperature (°C)": temperature, "h relative (kJ/kg)": enthalpy}
+                for temperature, enthalpy in table["rows"]
+            ],
+            width="stretch",
+            hide_index=True,
+        )
+        st.caption("Enthalpy's zero is a reference choice; the steady-flow equation uses enthalpy differences.")
+
+    st.markdown("#### Energy balance")
+    st.latex(
+        r"\dot Q-\dot W_s=\dot m\left[(h_2-h_1)+\frac{V_2^2-V_1^2}{2}+g(z_2-z_1)\right]"
+    )
+    st.caption(
+        "Sign convention: heat into the fluid and shaft work out of the control volume are positive. "
+        "For these exchanger/radiator cases, shaft work and changes in kinetic and potential energy are negligible, "
+        "so Q̇ = ṁ(h₂ − h₁)."
+    )
+
+    if st.session_state.sfee_feedback != "correct":
+        with st.form("sfee_answer_form"):
+            st.number_input(
+                f"Your calculated {problem['unknown_label']} ({problem['unit']})",
+                step=problem["step"],
+                format=problem["format"],
+                key="sfee_answer",
+            )
+            checked = st.form_submit_button("Check calculation", use_container_width=True)
+        if checked:
+            guess = st.session_state.sfee_answer
+            st.session_state.sfee_attempts += 1
+            st.session_state.sfee_current_attempts += 1
+            if abs(guess - expected) <= problem["tolerance"]:
+                st.session_state.sfee_feedback = "correct"
+                st.session_state.sfee_solved += 1
+                st.session_state.sfee_streak += 1
+            else:
+                st.session_state.sfee_feedback = "incorrect"
+                st.session_state.sfee_streak = 0
+
+    if st.session_state.sfee_feedback == "correct":
+        st.success(
+            f"Correct — {expected:.3f} {problem['unit']}. "
+            f"Solved in {st.session_state.sfee_current_attempts} attempt(s)."
+        )
+        st.markdown("**Worked solution**")
+        for step in worked_steps:
+            st.markdown(f"- {step}")
+        st.button("Next problem", on_click=advance_sfee_challenge, type="primary")
+    elif st.session_state.sfee_feedback == "incorrect":
+        st.warning("Not quite. Check your interpolation bracket and the sign of heat transfer, then try again.")
+
+    with st.expander("How to interpolate one table entry"):
+        st.markdown(
+            r"If the wanted temperature lies between table rows \((T_a,h_a)\) and \((T_b,h_b)\), use "
+            r"\(h=h_a+\frac{T-T_a}{T_b-T_a}(h_b-h_a)\). For an outlet-temperature unknown, first use the energy balance to find \(h_2\), then interpolate in reverse to get \(T_2\)."
+        )
+        st.caption(
+            f"For this case, inlet interpolation gives h₁ = {enthalpies[0]:.2f} kJ/kg. "
+            "The complete worked calculation appears after a correct answer."
+        )
 
 with tab_log:
     st.markdown("### Flight director's log")

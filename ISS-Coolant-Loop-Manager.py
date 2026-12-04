@@ -568,35 +568,50 @@ def render_loop_svg(result):
 
 
 def render_station_overlay_svg(result):
-    """Draw conceptual ISS hardware with both coolant circuits routed over it."""
+    """Draw the ISS module/truss arrangement and locate the modeled loop sensors."""
     water = result["water_stations"]
     ammonia = result["ammonia_stations"]
 
-    def module(x, width, label, subtitle=""):
+    def module(x, y, width, label, subtitle=""):
         return (
-            f'<g><rect x="{x}" y="236" width="{width}" height="48" rx="13" fill="url(#moduleFill)" stroke="#66828a" stroke-width="1.2"/>'
-            f'<path d="M{x + 12} 242 V278 M{x + width - 12} 242 V278" stroke="#88a4aa" stroke-opacity=".55"/>'
-            f'<text x="{x + width / 2}" y="257" text-anchor="middle" fill="#e1edef" font-size="10" font-weight="700" font-family="DM Mono,monospace">{label}</text>'
-            f'<text x="{x + width / 2}" y="273" text-anchor="middle" fill="#92a9ae" font-size="8" font-family="DM Sans,sans-serif">{subtitle}</text></g>'
+            f'<g><rect x="{x}" y="{y}" width="{width}" height="54" rx="15" fill="url(#moduleFill)" stroke="#66828a" stroke-width="1.2"/>'
+            f'<path d="M{x + 12} {y + 6} V{y + 48} M{x + width - 12} {y + 6} V{y + 48}" stroke="#88a4aa" stroke-opacity=".55"/>'
+            f'<text x="{x + width / 2}" y="{y + 22}" text-anchor="middle" fill="#e1edef" font-size="10.5" font-weight="700" font-family="DM Mono,monospace">{label}</text>'
+            f'<text x="{x + width / 2}" y="{y + 39}" text-anchor="middle" fill="#92a9ae" font-size="9" font-family="DM Sans,sans-serif">{subtitle}</text></g>'
         )
 
-    def panel(x, y, label):
+    def solar_wing(x, label):
         return (
-            f'<g><rect x="{x}" y="{y}" width="106" height="70" rx="5" fill="url(#radiatorFill)" stroke="#5c9db1"/>'
-            f'<path d="M{x + 12} {y + 6} V{y + 64} M{x + 25} {y + 6} V{y + 64} M{x + 38} {y + 6} V{y + 64} M{x + 51} {y + 6} V{y + 64} M{x + 64} {y + 6} V{y + 64} M{x + 77} {y + 6} V{y + 64} M{x + 90} {y + 6} V{y + 64}" stroke="#79c9dc" stroke-opacity=".58"/>'
-            f'<text x="{x + 53}" y="{y + 84}" text-anchor="middle" fill="#9bc5ce" font-size="8" font-family="DM Mono,monospace">{label}</text></g>'
+            f'<g><rect x="{x}" y="66" width="72" height="158" rx="4" fill="url(#solarCells)" stroke="#34718d"/>'
+            f'<rect x="{x}" y="310" width="72" height="158" rx="4" fill="url(#solarCells)" stroke="#34718d"/>'
+            f'<path d="M{x + 36} 224V255 M{x + 36} 285V310 M{x + 18} 66V224 M{x + 54} 66V224 M{x + 18} 310V468 M{x + 54} 310V468" stroke="#4b8aa3" stroke-opacity=".7"/>'
+            f'<text x="{x + 36}" y="53" text-anchor="middle" fill="#7397a4" font-size="9" font-family="DM Mono,monospace">{label}</text></g>'
         )
 
-    def callout(x, y, label, station, color):
+    def radiator(x, label):
         return (
-            f'<g><rect x="{x}" y="{y}" width="150" height="48" rx="9" fill="#0c1a21" stroke="{color}" stroke-opacity=".65"/>'
-            f'<circle cx="{x + 12}" cy="{y + 14}" r="3" fill="{color}"/>'
-            f'<text x="{x + 22}" y="{y + 17}" fill="#b9cdd1" font-size="8.5" font-weight="700" font-family="DM Mono,monospace">{label}</text>'
-            f'<text x="{x + 11}" y="{y + 36}" fill="#eef6f7" font-size="10" font-family="DM Mono,monospace">{station["Temperature (°C)"]:.1f}°C  ·  {station["Pressure (kPa)"]} kPa</text></g>'
+            f'<g><rect x="{x}" y="190" width="132" height="48" rx="5" fill="url(#radiatorFill)" stroke="#5c9db1"/>'
+            f'<path d="M{x + 44} 195V233 M{x + 88} 195V233 M{x + 7} 214H{x + 125}" stroke="#79c9dc" stroke-opacity=".62"/>'
+            f'<text x="{x + 66}" y="181" text-anchor="middle" fill="#9bc5ce" font-size="9" font-family="DM Mono,monospace">{label}</text></g>'
+        )
+
+    def callout(x, y, label, station, color, side, node_id, node_x, node_y):
+        width = 190
+        edge = x + width if side == "left" else x
+        control_x = edge + 100 if side == "left" else edge - 100
+        return (
+            f'<path d="M{edge} {y + 22} C{control_x} {y + 22} {control_x} {node_y} {node_x} {node_y}" '
+            f'fill="none" stroke="{color}" stroke-width="1" stroke-opacity=".28"/>'
+            f'<g><rect x="{x}" y="{y}" width="{width}" height="44" rx="8" fill="#0c1a21" stroke="{color}" stroke-opacity=".65"/>'
+            f'<circle cx="{x + 11}" cy="{y + 13}" r="3" fill="{color}"/>'
+            f'<text x="{x + 20}" y="{y + 16}" fill="#b9cdd1" font-size="9" font-weight="700" font-family="DM Mono,monospace">{label}</text>'
+            f'<text x="{x + 10}" y="{y + 34}" fill="#eef6f7" font-size="10.5" font-family="DM Mono,monospace">{station["Temperature (°C)"]:.1f}°C · {station["Pressure (kPa)"]} kPa</text></g>'
+            f'<g><circle cx="{node_x}" cy="{node_y}" r="8" fill="#0b1720" stroke="{color}" stroke-width="2.5"/>'
+            f'<text x="{node_x}" y="{node_y + 3}" text-anchor="middle" fill="#f3fbfc" font-size="8" font-weight="700" font-family="DM Mono,monospace">{node_id}</text></g>'
         )
 
     svg = [
-        '<svg viewBox="0 0 1200 610" role="img" aria-label="Conceptual top-down ISS layout with overlaid water and ammonia coolant loops">',
+        '<svg viewBox="0 0 1500 710" role="img" aria-label="Top-down schematic of the ISS truss and pressurized modules with water and ammonia loop sensors at representative hardware locations">',
         '<defs>',
         '<linearGradient id="moduleFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#324b55"/><stop offset="1" stop-color="#1a2e37"/></linearGradient>',
         '<linearGradient id="radiatorFill" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#183849"/><stop offset="1" stop-color="#0e2634"/></linearGradient>',
@@ -604,51 +619,52 @@ def render_station_overlay_svg(result):
         '<marker id="overlayArrowWater" markerWidth="8" markerHeight="8" refX="5" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#68e0c1"/></marker>',
         '<marker id="overlayArrowAmmonia" markerWidth="8" markerHeight="8" refX="5" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#6bb7ff"/></marker>',
         '</defs>',
-        '<rect x="1" y="1" width="1198" height="608" rx="16" fill="#0b161d" stroke="#233a43"/>',
-        '<text x="30" y="34" fill="#68e0c1" font-size="10" letter-spacing="2" font-family="DM Mono,monospace">ISS · TOP-DOWN FUNCTIONAL LAYOUT</text>',
-        '<text x="1170" y="34" text-anchor="end" fill="#78939b" font-size="9" letter-spacing="1.3" font-family="DM Mono,monospace">CONCEPTUAL ROUTING · NOT TO SCALE</text>',
-        '<text x="74" y="165" fill="#7397a4" font-size="8" letter-spacing="1" font-family="DM Mono,monospace">SOLAR ARRAY</text>',
-        '<rect x="70" y="180" width="118" height="248" rx="5" fill="url(#solarCells)" stroke="#34718d"/>',
-        '<path d="M129 180V428 M70 242H188 M70 304H188 M70 366H188" stroke="#4b8aa3" stroke-opacity=".7"/>',
-        '<text x="1015" y="165" fill="#7397a4" font-size="8" letter-spacing="1" font-family="DM Mono,monospace">SOLAR ARRAY</text>',
-        '<rect x="1012" y="180" width="118" height="248" rx="5" fill="url(#solarCells)" stroke="#34718d"/>',
-        '<path d="M1071 180V428 M1012 242H1130 M1012 304H1130 M1012 366H1130" stroke="#4b8aa3" stroke-opacity=".7"/>',
-        '<rect x="155" y="291" width="890" height="28" rx="8" fill="#263d47" stroke="#526a73"/>',
-        '<path d="M175 305H1025 M220 292V318 M285 292V318 M350 292V318 M850 292V318 M915 292V318 M980 292V318" stroke="#789097" stroke-opacity=".55"/>',
-        '<text x="175" y="332" fill="#708990" font-size="8" font-family="DM Mono,monospace">INTEGRATED TRUSS / EXTERNAL LOOP STRUCTURE</text>',
-        module(250, 145, "CREW HABITAT", "crew cabins · equipment loads"),
-        module(395, 142, "US LAB · DESTINY", "internal thermal control"),
-        module(537, 94, "HARMONY", "node 2"),
-        module(631, 116, "COLUMBUS", "research module"),
-        module(747, 116, "KIBO", "experiment module"),
-        '<rect x="484" y="355" width="112" height="28" rx="8" fill="#1a2c34" stroke="#526a73"/>',
-        '<text x="540" y="373" text-anchor="middle" fill="#9cb1b5" font-size="8" font-family="DM Mono,monospace">AIRLOCK / DOCKING</text>',
-        panel(865, 139, "EATCS RADIATOR A"),
-        panel(865, 381, "EATCS RADIATOR B"),
-        '<path d="M310 350 H470 H630 H790 C850 350 865 390 810 408 H300 C250 408 260 360 310 350" fill="none" stroke="#68e0c1" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-mid="url(#overlayArrowWater)"/>',
-        '<path d="M640 338 C650 278 654 198 710 184 H895 V173 M895 173 V425 C895 466 806 467 775 420 C742 372 697 350 640 338" fill="none" stroke="#6bb7ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" marker-mid="url(#overlayArrowAmmonia)"/>',
-        '<path d="M310 350V476 M470 350V476 M630 350V476 M790 350V476" fill="none" stroke="#68e0c1" stroke-opacity=".38" stroke-width="1" stroke-dasharray="3 4"/>',
-        '<path d="M640 338L510 160 M710 184L690 122 M895 173L975 98 M895 425L975 519" fill="none" stroke="#6bb7ff" stroke-opacity=".35" stroke-width="1" stroke-dasharray="3 4"/>',
+        '<rect x="1" y="1" width="1498" height="708" rx="16" fill="#0b161d" stroke="#233a43"/>',
+        '<text x="28" y="32" fill="#68e0c1" font-size="10" letter-spacing="2" font-family="DM Mono,monospace">ISS · MODULE / TRUSS PLANFORM</text>',
+        '<text x="1470" y="32" text-anchor="end" fill="#78939b" font-size="8.5" letter-spacing="1" font-family="DM Mono,monospace">PORT ←   ·   → STARBOARD</text>',
+        solar_wing(310, "PORT ARRAY WINGS"),
+        solar_wing(1118, "STARBOARD ARRAY WINGS"),
+        '<rect x="350" y="255" width="800" height="30" rx="7" fill="#263d47" stroke="#526a73"/>',
+        '<path d="M370 270H1130 M420 256V284 M490 256V284 M560 256V284 M640 256V284 M710 256V284 M790 256V284 M870 256V284 M940 256V284 M1010 256V284 M1080 256V284" stroke="#789097" stroke-opacity=".55"/>',
+        '<text x="350" y="302" fill="#708990" font-size="9" font-family="DM Mono,monospace">INTEGRATED TRUSS · P1 / S0 / S1 HARDWARE ZONE</text>',
+        radiator(470, "PORT HRS RADIATORS · P1 / LOOP A"),
+        radiator(850, "STARBOARD HRS RADIATORS · S1 / LOOP B"),
+        '<path d="M750 285V350 M705 404C680 425 640 440 590 460 M570 460L510 460 M622 486L595 555 M840 390L875 455 M925 509L850 545 M977 482L995 468" fill="none" stroke="#718a91" stroke-width="10" stroke-linecap="round"/>',
+        '<path d="M705 392 C733 379 751 380 772 390 C813 413 843 482 842 558 C795 578 733 528 690 415 C654 405 658 393 705 392" fill="none" stroke="#68e0c1" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" marker-mid="url(#overlayArrowWater)"/>',
+        '<path d="M855 558 C832 472 803 375 775 300 C716 248 630 214 545 210" fill="none" stroke="#6bb7ff" stroke-width="3.5" stroke-linecap="round" marker-end="url(#overlayArrowAmmonia)"/>',
+        '<path d="M600 210 C572 286 551 323 520 351 C466 400 445 523 535 606 C624 687 782 650 855 558" fill="none" stroke="#6bb7ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#overlayArrowAmmonia)"/>',
+        '<text x="750" y="323" text-anchor="middle" fill="#a9c0c5" font-size="9" font-family="DM Mono,monospace">S0 · EXTERNAL PUMP MODULES</text>',
+        '<rect x="713" y="330" width="58" height="22" rx="5" fill="#112735" stroke="#6bb7ff" stroke-opacity=".7"/>',
+        '<rect x="778" y="330" width="58" height="22" rx="5" fill="#112735" stroke="#6bb7ff" stroke-opacity=".7"/>',
+        '<text x="742" y="344" text-anchor="middle" fill="#c6e0f6" font-size="8.5" font-family="DM Mono,monospace">PM · A</text>',
+        '<text x="807" y="344" text-anchor="middle" fill="#c6e0f6" font-size="8.5" font-family="DM Mono,monospace">PM · B</text>',
+        module(660, 350, 190, "U.S. LAB · DESTINY", "rack loads · internal water loop"),
+        module(520, 460, 102, "UNITY · NODE 1", "module junction"),
+        module(350, 460, 150, "RUSSIAN SEGMENT", "service / research modules"),
+        module(875, 455, 102, "HARMONY · NODE 2", "module junction"),
+        module(545, 555, 120, "TRANQUILITY · NODE 3", "crew / life-support area"),
+        module(790, 545, 120, "COLUMBUS", "ESA laboratory module"),
+        module(995, 440, 130, "KIBO · JEM", "Japanese experiment module"),
+        '<circle cx="690" cy="582" r="13" fill="#1b303a" stroke="#66828a" stroke-width="1.2"/>',
+        '<path d="M682 582H698 M690 574V590" stroke="#9bb3b9" stroke-opacity=".7"/>',
+        '<text x="690" y="608" text-anchor="middle" fill="#92a9ae" font-size="8.5" font-family="DM Mono,monospace">CUPOLA</text>',
+        '<rect x="812" y="563" width="44" height="18" rx="3" fill="#102a36" stroke="#6bb7ff" stroke-opacity=".8"/>',
+        '<text x="834" y="575" text-anchor="middle" fill="#c6e0f6" font-size="7.5" font-family="DM Mono,monospace">IFHX</text>',
+        '<text x="20" y="630" fill="#68e0c1" font-size="9" font-family="DM Mono,monospace">WATER · INTERNAL</text>',
+        '<text x="1290" y="630" fill="#6bb7ff" font-size="9" font-family="DM Mono,monospace">AMMONIA · EXTERNAL</text>',
     ]
-
-    for x, color in ((310, "#68e0c1"), (470, "#68e0c1"), (630, "#68e0c1"), (790, "#68e0c1")):
-        svg.append(f'<circle cx="{x}" cy="350" r="7" fill="#0b191e" stroke="{color}" stroke-width="3"/>')
-    for x, y in ((640, 338), (710, 184), (895, 173), (895, 425)):
-        svg.append(f'<circle cx="{x}" cy="{y}" r="6" fill="#0b1720" stroke="#6bb7ff" stroke-width="3"/>')
 
     svg.extend(
         [
-            callout(235, 476, "IATCS · LOAD RETURN", water[0], "#68e0c1"),
-            callout(395, 476, "WATER PUMP", water[1], "#68e0c1"),
-            callout(555, 476, "HEAT EXCHANGER · WATER", water[2], "#68e0c1"),
-            callout(715, 476, "SUPPLY TO EQUIPMENT", water[3], "#68e0c1"),
-            callout(435, 112, "HEAT EXCHANGER · NH₃", ammonia[0], "#6bb7ff"),
-            callout(615, 74, "AMMONIA PUMP", ammonia[1], "#6bb7ff"),
-            callout(900, 74, "RADIATOR INLET", ammonia[2], "#6bb7ff"),
-            callout(900, 495, "RADIATOR OUTLET", ammonia[3], "#6bb7ff"),
-            '<circle cx="45" cy="556" r="4" fill="#68e0c1"/><text x="56" y="560" fill="#9ab2b8" font-size="9" font-family="DM Mono,monospace">INTERNAL WATER LOOP</text>',
-            '<circle cx="250" cy="556" r="4" fill="#6bb7ff"/><text x="261" y="560" fill="#9ab2b8" font-size="9" font-family="DM Mono,monospace">EXTERNAL AMMONIA LOOP</text>',
-            '<text x="1170" y="584" text-anchor="end" fill="#718a91" font-size="8" font-family="DM Sans,sans-serif">Functional placement is illustrative; actual station routing and hardware arrangement are more complex.</text>',
+            callout(18, 350, "W1 · IATCS LOAD RETURN", water[0], "#68e0c1", "left", "W1", 705, 392),
+            callout(18, 405, "W2 · WATER PUMP", water[1], "#68e0c1", "left", "W2", 772, 390),
+            callout(18, 460, "W3 · IFHX WATER SIDE", water[2], "#68e0c1", "left", "W3", 820, 572),
+            callout(18, 515, "W4 · IATCS LOAD SUPPLY", water[3], "#68e0c1", "left", "W4", 680, 415),
+            callout(1292, 350, "A1 · IFHX AMMONIA SIDE", ammonia[0], "#6bb7ff", "right", "A1", 848, 572),
+            callout(1292, 405, "A2 · EATCS PUMP · S0", ammonia[1], "#6bb7ff", "right", "A2", 742, 341),
+            callout(1292, 460, "A3 · P1 RADIATOR INLET", ammonia[2], "#6bb7ff", "right", "A3", 545, 210),
+            callout(1292, 515, "A4 · P1 RADIATOR OUTLET", ammonia[3], "#6bb7ff", "right", "A4", 600, 210),
+            '<text x="750" y="665" text-anchor="middle" fill="#718a91" font-size="9" font-family="DM Sans,sans-serif">Not to scale · P1 / Loop A is the modeled ammonia path; S1 / Loop B is a separate circuit and is shown for station context.</text>',
             "</svg>",
         ]
     )
@@ -839,13 +855,19 @@ with tab_ops:
         f"""
         <div class="panel">
           <div class="panel-head">
-            <div><div class="panel-title">ISS top-down · coolant routing overlay</div><div class="panel-note">Equipment locations and live sensor readings · functional arrangement, not to scale</div></div>
+            <div><div class="panel-title">ISS top-down · hardware and sensor locations</div><div class="panel-note">Module cluster, central truss, and representative IATCS / EATCS routing · live T/P at each numbered node</div></div>
             <div class="signal"><span class="dot"></span>STATION VIEW</div>
           </div>
           {render_station_overlay_svg(result)}
         </div>
         """,
         unsafe_allow_html=True,
+    )
+    st.caption(
+        "Layout follows NASA's [ISS assembly drawing](https://www.nasa.gov/reference/international-space-station/). "
+        "Loop placement is informed by NASA's [EATCS radiator investigation](https://ntrs.nasa.gov/citations/20220003097) "
+        "and [Columbus interface heat-exchanger case study](https://ntrs.nasa.gov/citations/20205003848). "
+        "IFHX means interface heat exchanger."
     )
 
     st.markdown("")
@@ -860,7 +882,7 @@ with tab_ops:
 
 with tab_learn:
     st.markdown("### Follow the heat")
-    st.markdown('<div class="small-copy">At a high level, the internal water-based IATCS collects heat and the external ammonia-based EATCS rejects it through radiator panels. They exchange heat across a heat exchanger without mixing fluids. The real system has multiple branches and redundant loops; this game simplifies it to one water path and one ammonia path.</div>', unsafe_allow_html=True)
+    st.markdown('<div class="small-copy">At a high level, the internal water-based IATCS collects heat and the external ammonia-based EATCS rejects it through radiator panels. They exchange heat across a heat exchanger without mixing fluids. The real EATCS has independent Port/P1 (Loop A) and Starboard/S1 (Loop B) circuits; this game traces Loop A as its representative ammonia path.</div>', unsafe_allow_html=True)
     st.markdown("")
     a, b = st.columns(2)
     with a:

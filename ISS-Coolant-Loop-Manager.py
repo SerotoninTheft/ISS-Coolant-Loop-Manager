@@ -1083,7 +1083,7 @@ with tab_ops:
     with right:
         st.markdown("#### Ammonia loop · station telemetry")
         st.dataframe(result["ammonia_stations"], width="stretch", hide_index=True)
-    st.caption("Model values are illustrative, not flight telemetry or engineering setpoints. Density is estimated with a simplified temperature relationship.")
+    st.caption("Density is estimated with a simplified temperature relationship.")
 
 with tab_learn:
     st.markdown("### Follow the heat")

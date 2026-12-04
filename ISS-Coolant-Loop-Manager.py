@@ -774,39 +774,62 @@ def show_system_challenge(challenge, result):
 
 
 def render_loop_svg(result):
-    """Draw the paired circulation paths and place compact live telemetry on each node."""
-    x_positions = [92, 320, 548, 776]
-    water_labels = ["IATCS load return", "Water pump discharge", "Heat exchanger · water", "IATCS load supply"]
-    ammonia_labels = ["Heat exchanger · ammonia", "Ammonia pump discharge", "Radiator inlet", "Radiator outlet"]
-    width, height = 870, 318
-    svg = [
-        f'<svg viewBox="0 0 {width} {height}" role="img" aria-label="Interactive schematic of the station water and ammonia coolant loops">',
-        '<defs><marker id="arrowW" markerWidth="8" markerHeight="8" refX="5" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#68e0c1"/></marker><marker id="arrowA" markerWidth="8" markerHeight="8" refX="5" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#6bb7ff"/></marker></defs>',
-        '<path d="M92 93 H776" fill="none" stroke="#68e0c1" stroke-width="4" stroke-linecap="round" marker-end="url(#arrowW)"/>',
-        '<path d="M92 225 H776" fill="none" stroke="#6bb7ff" stroke-width="4" stroke-linecap="round" marker-end="url(#arrowA)"/>',
-        '<text x="20" y="98" fill="#68e0c1" font-size="12" font-family="DM Mono,monospace">WATER</text>',
-        '<text x="20" y="230" fill="#6bb7ff" font-size="12" font-family="DM Mono,monospace">NH₃</text>',
-    ]
-    for i, x in enumerate(x_positions):
-        water = result["water_stations"][i]
-        ammonia = result["ammonia_stations"][i]
-        svg.extend(
-            [
-                f'<circle cx="{x}" cy="93" r="10" fill="#102a27" stroke="#68e0c1" stroke-width="3"/>',
-                f'<circle cx="{x}" cy="225" r="10" fill="#13243a" stroke="#6bb7ff" stroke-width="3"/>',
-                f'<text x="{x}" y="45" text-anchor="middle" fill="#b9d1d2" font-size="11" font-family="DM Sans,sans-serif">{water_labels[i]}</text>',
-                f'<text x="{x}" y="128" text-anchor="middle" fill="#e7f2f4" font-size="12" font-weight="600" font-family="DM Mono,monospace">{water["Temperature (°C)"]:.1f}°C · {water["Pressure (kPa)"]} kPa</text>',
-                f'<text x="{x}" y="179" text-anchor="middle" fill="#b9d1d2" font-size="11" font-family="DM Sans,sans-serif">{ammonia_labels[i]}</text>',
-                f'<text x="{x}" y="260" text-anchor="middle" fill="#e7f2f4" font-size="12" font-weight="600" font-family="DM Mono,monospace">{ammonia["Temperature (°C)"]:.1f}°C · {ammonia["Pressure (kPa)"]} kPa</text>',
-            ]
-        )
-    svg.extend(
-        [
-            '<rect x="287" y="278" width="294" height="27" rx="13" fill="#14262d" stroke="#2a424a"/>',
-            '<text x="434" y="296" text-anchor="middle" fill="#a5bbc0" font-size="11" font-family="DM Mono,monospace">Heat exchanger · water / ammonia interface</text>',
-            "</svg>",
-        ]
+    """Draw two circular coolant paths with a shared heat exchanger."""
+    center_y, radius = 216, 145
+    exchanger_x = 445
+    loops = (
+        ("water", "WATER", "#68e0c1", 300, 2, "Heat exchanger · water", (
+            (0, "IATCS load return", 155, 216, 81, 211),
+            (1, "Water pump discharge", 300, 71, 300, 30),
+            (3, "IATCS load supply", 300, 361, 300, 390),
+        )),
+        ("ammonia", "NH₃", "#6bb7ff", 590, 0, "Heat exchanger · ammonia", (
+            (1, "Ammonia pump discharge", 590, 71, 590, 30),
+            (2, "Radiator inlet", 735, 216, 809, 211),
+            (3, "Radiator outlet", 590, 361, 590, 390),
+        )),
     )
+    svg = [
+        '<svg viewBox="0 0 890 455" role="img" aria-label="Water and ammonia coolant loops sharing a heat exchanger">',
+    ]
+
+    def telemetry(station, label, x, y, color):
+        reading = f'{station["Temperature (°C)"]:.1f}°C · {station["Pressure (kPa)"]} kPa'
+        return (
+            f'<text x="{x}" y="{y}" fill="#e7f2f4" font-size="12">{label}</text>'
+            f'<text x="{x}" y="{y + 18}" fill="{color}" font-size="12" font-weight="600">{reading}</text>'
+        )
+
+    svg.append('<g text-anchor="middle" font-family="ui-monospace, Menlo, monospace">')
+    for loop, title, color, center_x, shared_index, shared_label, nodes in loops:
+        stations = result[f"{loop}_stations"]
+        svg.append(
+            f'<circle cx="{center_x}" cy="{center_y}" r="{radius}" fill="{color}" fill-opacity=".04" '
+            f'stroke="{color}" stroke-width="3"/>'
+        )
+        for angle in (45, 225):
+            svg.append(
+                f'<path d="M{center_x - 6} 65 l13 6 -13 6 z" fill="{color}" '
+                f'transform="rotate({angle} {center_x} {center_y})"/>'
+            )
+        svg.append(
+            f'<text x="{center_x}" y="157" fill="{color}" font-size="18" font-weight="700">{title}</text>'
+        )
+        for index, label, node_x, node_y, label_x, label_y in nodes:
+            svg.append(
+                f'<circle cx="{node_x}" cy="{node_y}" r="8" fill="#101d24" '
+                f'stroke="{color}" stroke-width="3"/>'
+            )
+            svg.append(telemetry(stations[index], label, label_x, label_y, color))
+        svg.append(telemetry(stations[shared_index], shared_label, center_x, 211, color))
+
+    svg.extend([
+        f'<circle cx="{exchanger_x}" cy="{center_y}" r="11" fill="#101d24"/>',
+        '<path d="M445 205 A11 11 0 0 0 445 227" fill="none" stroke="#68e0c1" stroke-width="3"/>',
+        '<path d="M445 205 A11 11 0 0 1 445 227" fill="none" stroke="#6bb7ff" stroke-width="3"/>',
+        '<text x="445" y="440" fill="#b9d1d2" font-size="12">Heat exchanger · water / ammonia interface</text>',
+        '</g></svg>',
+    ])
     return "".join(svg)
 
 

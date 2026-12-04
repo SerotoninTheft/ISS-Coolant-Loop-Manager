@@ -213,6 +213,15 @@ st.markdown(
     .stButton button:hover, [data-testid="stFormSubmitButton"] button:hover { border-color:#8cebd1; background:#23927d; color:white; }
     [data-testid="stDataFrame"] { border:1px solid #253a41; border-radius:10px; overflow:hidden; }
     .panel svg { width:100%; height:auto; }
+    .flow-arrow {
+        transform-box:view-box;
+        transform:rotate(var(--start-angle));
+        animation:circulate var(--orbit-duration) linear infinite;
+    }
+    @keyframes circulate {
+        to { transform:rotate(calc(var(--start-angle) + 1turn)); }
+    }
+    @media (prefers-reduced-motion:reduce) { .flow-arrow { animation:none; } }
     hr { border-color:#263a40; }
     .small-copy { color:#8ea5ab; font-size:.78rem; line-height:1.55; }
     @media (max-width:760px) { .hero-title{font-size:1.75rem} .hero{display:block} }
@@ -803,14 +812,17 @@ def render_loop_svg(result):
     svg.append('<g text-anchor="middle" font-family="ui-monospace, Menlo, monospace">')
     for loop, title, color, center_x, shared_index, shared_label, nodes in loops:
         stations = result[f"{loop}_stations"]
+        mass_flow = result[f"{loop}_flow"]
+        orbit_duration = 3.0 / mass_flow
         svg.append(
             f'<circle cx="{center_x}" cy="{center_y}" r="{radius}" fill="{color}" fill-opacity=".04" '
             f'stroke="{color}" stroke-width="3"/>'
         )
         for angle in (45, 225):
             svg.append(
-                f'<path d="M{center_x - 6} 65 l13 6 -13 6 z" fill="{color}" '
-                f'transform="rotate({angle} {center_x} {center_y})"/>'
+                f'<path class="flow-arrow" d="M{center_x - 6} 65 l13 6 -13 6 z" fill="{color}" '
+                f'style="transform-origin:{center_x}px {center_y}px; '
+                f'--start-angle:{angle}deg; --orbit-duration:{orbit_duration:.3f}s"/>'
             )
         svg.append(
             f'<text x="{center_x}" y="157" fill="{color}" font-size="18" font-weight="700">{title}</text>'

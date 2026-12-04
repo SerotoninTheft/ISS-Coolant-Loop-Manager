@@ -637,6 +637,10 @@ def show_system_challenge(challenge, result):
         )
 
     show_state_data("Locked reference states", reference)
+    st.caption(
+        f"{PUMP_CURVES[reference['loop']]['label']} command · "
+        f"{reference['pump_setting']}% (locked)"
+    )
     show_state_data("Loop to size", challenge)
 
     steps = [

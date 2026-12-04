@@ -947,7 +947,7 @@ st.markdown(
       <div>
         <div class="eyebrow">ISS thermal systems · interactive learning lab</div>
         <div class="hero-title">ISS<span style="color:#68e0c1"> / </span>Coolant loop manager</div>
-        <div class="hero-sub">The American half of the International Space Station's thermal management system includes two main loops: an internal water loop, and an external ammonia loop.</div>
+        <div class="hero-sub">The American half of the International Space Station's thermal management system includes two main loops: an internal water loop, and an external ammonia loop. Balance the circuits, move heat across the heat exchanger, and keep the station's thermal margin in the green.</div>
       </div>
       <div class="live-pill">● &nbsp; SIMULATION ONLINE</div>
     </div>

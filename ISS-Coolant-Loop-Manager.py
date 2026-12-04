@@ -620,7 +620,7 @@ st.markdown(
     <div class="hero">
       <div>
         <div class="eyebrow">ISS thermal systems · interactive learning lab</div>
-        <div class="hero-title">THERMAL OPS<span style="color:#68e0c1"> / </span>Coolant loop manager</div>
+        <div class="hero-title">ISS<span style="color:#68e0c1"> / </span>Coolant loop manager</div>
         <div class="hero-sub">Balance the water and ammonia circuits, move heat across the heat exchanger, and keep the station's thermal margin in the green.</div>
       </div>
       <div class="live-pill">● &nbsp; SIMULATION ONLINE</div>

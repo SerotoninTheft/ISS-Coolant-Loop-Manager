@@ -10,6 +10,11 @@
   p { color: #a9bec5; margin: .35rem 0 1rem; }
   .board { position: relative; display: grid; grid-template: repeat(3, 88px) / repeat(3, minmax(0, 1fr)); align-items: center; justify-items: center; border: 1px solid #28404a; border-radius: 16px; background: radial-gradient(ellipse at center, #182d37, #0e1b23); }
   .pipes { position: absolute; width: 100%; height: 100%; pointer-events: none; }
+  .static-arrows { display: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .moving-arrows { display: none; }
+    .static-arrows { display: inline; }
+  }
   .water { --accent: #68e0c1; }
   .ammonia { --accent: #6bb7ff; }
   .shared { --accent: #dad1ff; }
@@ -42,12 +47,31 @@
 
 <div class="board" aria-label="Coolant loop diagram">
   <svg class="pipes" viewBox="0 0 600 264" preserveAspectRatio="none" aria-hidden="true">
-    <defs>
-      <marker id="water-arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path fill="#68e0c1" d="M0 0L10 5L0 10Z"/></marker>
-      <marker id="ammonia-arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path fill="#6bb7ff" d="M0 0L10 5L0 10Z"/></marker>
-    </defs>
-    <path d="M300 132H165H100V88V44H300H500V88V132H435H300" fill="none" stroke="#68e0c1" stroke-width="3" marker-mid="url(#water-arrow)"/>
-    <path d="M300 132H435H500V176V220H300H100V176V132H165H300" fill="none" stroke="#6bb7ff" stroke-width="3" marker-mid="url(#ammonia-arrow)" transform="translate(0 5)"/>
+    <defs><path id="flow-arrowhead" d="M-7 -5 8 0 -7 5Z"/></defs>
+    <g fill="none" stroke-width="3">
+      <path id="water-path" stroke="#68e0c1" d="M300 129 H114 Q100 129 100 115 V58 Q100 44 114 44 H486 Q500 44 500 58 V115 Q500 129 486 129 Z"/>
+      <path id="ammonia-path" stroke="#6bb7ff" d="M300 135 H486 Q500 135 500 149 V206 Q500 220 486 220 H114 Q100 220 100 206 V149 Q100 135 114 135 Z"/>
+    </g>
+    <g class="moving-arrows">
+      <use href="#flow-arrowhead" fill="#68e0c1">
+        <animateMotion dur="9s" calcMode="paced" rotate="auto" repeatCount="indefinite"><mpath href="#water-path"/></animateMotion>
+      </use>
+      <use href="#flow-arrowhead" fill="#68e0c1">
+        <animateMotion begin="-4.5s" dur="9s" calcMode="paced" rotate="auto" repeatCount="indefinite"><mpath href="#water-path"/></animateMotion>
+      </use>
+      <use href="#flow-arrowhead" fill="#6bb7ff">
+        <animateMotion dur="9s" calcMode="paced" rotate="auto" repeatCount="indefinite"><mpath href="#ammonia-path"/></animateMotion>
+      </use>
+      <use href="#flow-arrowhead" fill="#6bb7ff">
+        <animateMotion begin="-4.5s" dur="9s" calcMode="paced" rotate="auto" repeatCount="indefinite"><mpath href="#ammonia-path"/></animateMotion>
+      </use>
+    </g>
+    <g class="static-arrows">
+      <use href="#flow-arrowhead" fill="#68e0c1" transform="translate(300 44)"/>
+      <use href="#flow-arrowhead" fill="#68e0c1" transform="translate(500 87) rotate(90)"/>
+      <use href="#flow-arrowhead" fill="#6bb7ff" transform="translate(300 220) rotate(180)"/>
+      <use href="#flow-arrowhead" fill="#6bb7ff" transform="translate(100 177) rotate(-90)"/>
+    </g>
   </svg>
   <button class="slot water" style="grid-area:1 / 1" data-position="loads" aria-label="Water loop slot 1">Empty slot</button>
   <button class="slot water" style="grid-area:1 / 3" data-position="water-pump" aria-label="Water loop slot 2">Empty slot</button>

@@ -81,67 +81,71 @@ PUMP_CURVES = {
 
 SYSTEM_CHALLENGES = [
     {
-        "title": "Warm water return",
-        "story": "The water loop must remove 10.0 kW while cooling from 32°C to 24°C. Calculate the required circulation and set the water pump.",
+        "title": "Equipment-loop heat pickup",
+        "story": "The water loop must carry 10.8 kW away from station equipment as the return stream cools from 32°C to 24°C. Calculate the required circulation and set the water pump.",
         "fluid": "Water",
         "loop": "water",
+        "pressure_kpa": 285,
         "inlet_c": 32.0,
         "outlet_c": 24.0,
-        "heat_rejected_kw": 10.0,
+        "heat_rejected_kw": 10.8,
         "starting_setting": 82,
-        "flow_tolerance": 0.008,
+        "flow_tolerance_fraction": 0.03,
         "mission": {
-            "load": 10.0, "target": 10.0,
-            "brief": "Hold the equipment loop to its 10 kW cooling requirement.",
-            "water": 82, "ammonia": 78, "radiator": 82, "bypass": 12,
+            "load": 10.8, "target": 10.8,
+            "brief": "Carry the equipment heat pickup across the interloop exchanger.",
+            "water": 82, "ammonia": 80, "radiator": 85, "bypass": 12,
         },
     },
     {
-        "title": "Water-loop heat load",
-        "story": "Water must carry 14.0 kW away from station equipment while cooling from 40°C to 30°C. Calculate the required circulation and set the water pump.",
+        "title": "Ammonia radiator recovery",
+        "story": "The ammonia radiator must reject 15.5 kW while cooling the stream from 28°C to 15°C. Calculate the required circulation and set the ammonia pump.",
+        "fluid": "Ammonia",
+        "loop": "ammonia",
+        "pressure_kpa": 1650,
+        "inlet_c": 28.0,
+        "outlet_c": 15.0,
+        "heat_rejected_kw": 15.5,
+        "starting_setting": 84,
+        "flow_tolerance_fraction": 0.03,
+        "mission": {
+            "load": 15.5, "target": 15.5,
+            "brief": "Recover the radiator's required heat-rejection duty.",
+            "water": 82, "ammonia": 84, "radiator": 90, "bypass": 6,
+        },
+    },
+    {
+        "title": "Elevated water-loop load",
+        "story": "A higher equipment load requires 16.2 kW of water-side heat transfer while the return stream cools from 43°C to 30°C. Calculate the required circulation and set the water pump.",
         "fluid": "Water",
         "loop": "water",
-        "inlet_c": 40.0,
+        "pressure_kpa": 460,
+        "inlet_c": 43.0,
         "outlet_c": 30.0,
-        "heat_rejected_kw": 14.0,
-        "starting_setting": 82,
-        "flow_tolerance": 0.008,
+        "heat_rejected_kw": 16.2,
+        "starting_setting": 80,
+        "flow_tolerance_fraction": 0.03,
         "mission": {
-            "load": 14.0, "target": 14.0,
-            "brief": "Meet the increased equipment heat load without changing the external-loop controls.",
-            "water": 82, "ammonia": 82, "radiator": 88, "bypass": 8,
+            "load": 16.2, "target": 16.2,
+            "brief": "Maintain the higher equipment heat pickup with the radiator and bypass fixed.",
+            "water": 80, "ammonia": 88, "radiator": 95, "bypass": 4,
         },
     },
     {
-        "title": "Ammonia radiator duty",
-        "story": "The ammonia stream must reject 12.0 kW while cooling from 30°C to 18°C. Calculate the required circulation and set the ammonia pump.",
+        "title": "High-pressure ammonia return",
+        "story": "At the stated loop pressure, the ammonia stream must reject 14.8 kW while cooling from 38°C to 24°C. Calculate the required circulation and set the ammonia pump.",
         "fluid": "Ammonia",
         "loop": "ammonia",
-        "inlet_c": 30.0,
-        "outlet_c": 18.0,
-        "heat_rejected_kw": 12.0,
-        "starting_setting": 84,
-        "flow_tolerance": 0.008,
+        "pressure_kpa": 2200,
+        "inlet_c": 38.0,
+        "outlet_c": 24.0,
+        "heat_rejected_kw": 14.8,
+        "starting_setting": 88,
+        "flow_tolerance_fraction": 0.03,
         "mission": {
-            "load": 12.0, "target": 12.0,
-            "brief": "The external loop must reject 12 kW at the radiator.",
-            "water": 82, "ammonia": 84, "radiator": 90, "bypass": 8,
-        },
-    },
-    {
-        "title": "Radiator return temperature",
-        "story": "The ammonia radiator must reject 12.0 kW while cooling the fluid from 35°C to 25°C. Calculate the required circulation and set the ammonia pump.",
-        "fluid": "Ammonia",
-        "loop": "ammonia",
-        "inlet_c": 35.0,
-        "outlet_c": 25.0,
-        "heat_rejected_kw": 12.0,
-        "starting_setting": 90,
-        "flow_tolerance": 0.008,
-        "mission": {
-            "load": 12.0, "target": 12.0,
-            "brief": "Restore the radiator loop's target heat-rejection capacity.",
-            "water": 84, "ammonia": 90, "radiator": 90, "bypass": 10,
+            "load": 14.8, "target": 14.8,
+            "brief": "Hold the ammonia radiator to its required duty at the higher pressure.",
+            "water": 84, "ammonia": 88, "radiator": 90, "bypass": 8,
         },
     },
 ]
@@ -221,9 +225,13 @@ def simulate(load, target, water_pump, ammonia_pump, radiator, bypass, challenge
     if challenge:
         loop = challenge["loop"]
         flow = water_flow if loop == "water" else ammonia_flow
-        inlet_enthalpy, _ = interpolate_enthalpy(challenge["fluid"], challenge["inlet_c"])
+        inlet_enthalpy, _ = interpolate_enthalpy(
+            challenge["fluid"], challenge["inlet_c"], challenge["pressure_kpa"]
+        )
         outlet_enthalpy = inlet_enthalpy - transfer / flow
-        outlet_temp, _ = interpolate_temperature(challenge["fluid"], outlet_enthalpy)
+        outlet_temp, _ = interpolate_temperature(
+            challenge["fluid"], outlet_enthalpy, challenge["pressure_kpa"]
+        )
         if loop == "water":
             return_temp = challenge["inlet_c"]
             supply_temp = outlet_temp
@@ -280,20 +288,46 @@ def simulate(load, target, water_pump, ammonia_pump, radiator, bypass, challenge
     }
 
 
-def interpolate_enthalpy(fluid, temperature_c):
-    rows = PROPERTY_TABLES[fluid]["rows"]
+def interpolate_enthalpy(fluid, temperature_c, pressure_kpa=None):
+    table = PROPERTY_TABLES[fluid]
+    rows = table["rows"]
     if not rows[0][0] <= temperature_c <= rows[-1][0]:
         raise ValueError(f"{temperature_c}°C is outside the {fluid} reference table.")
     for (t_low, h_low), (t_high, h_high) in zip(rows, rows[1:]):
         if t_low <= temperature_c <= t_high:
             fraction = (temperature_c - t_low) / (t_high - t_low)
             enthalpy = h_low + fraction * (h_high - h_low)
+            state_pressure = pressure_kpa if pressure_kpa is not None else table["pressure_kpa"]
+            density = (
+                997.0 - 0.30 * (temperature_c - 20)
+                if fluid == "Water"
+                else 630.0 - 0.85 * (temperature_c - 5)
+            )
+            enthalpy += (state_pressure - table["pressure_kpa"]) / density
             return enthalpy, (t_low, h_low, t_high, h_high, fraction)
     return rows[-1][1], (*rows[-1], *rows[-1], 0.0)
 
 
-def interpolate_temperature(fluid, enthalpy):
+def interpolate_temperature(fluid, enthalpy, pressure_kpa=None):
     rows = PROPERTY_TABLES[fluid]["rows"]
+    if pressure_kpa is not None:
+        lower = rows[0][0]
+        upper = rows[-1][0]
+        lower_h, _ = interpolate_enthalpy(fluid, lower, pressure_kpa)
+        upper_h, _ = interpolate_enthalpy(fluid, upper, pressure_kpa)
+        if not lower_h <= enthalpy <= upper_h:
+            raise ValueError(f"{enthalpy} kJ/kg is outside the {fluid} reference table.")
+        for _ in range(40):
+            midpoint = (lower + upper) / 2
+            midpoint_h, _ = interpolate_enthalpy(fluid, midpoint, pressure_kpa)
+            if midpoint_h < enthalpy:
+                lower = midpoint
+            else:
+                upper = midpoint
+        temperature = (lower + upper) / 2
+        _, bracket = interpolate_enthalpy(fluid, temperature, pressure_kpa)
+        return temperature, bracket
+
     if not rows[0][1] <= enthalpy <= rows[-1][1]:
         raise ValueError(f"{enthalpy} kJ/kg is outside the {fluid} reference table.")
     for (t_low, h_low), (t_high, h_high) in zip(rows, rows[1:]):
@@ -305,8 +339,12 @@ def interpolate_temperature(fluid, enthalpy):
 
 
 def challenge_required_flow(challenge):
-    inlet_enthalpy, _ = interpolate_enthalpy(challenge["fluid"], challenge["inlet_c"])
-    outlet_enthalpy, _ = interpolate_enthalpy(challenge["fluid"], challenge["outlet_c"])
+    inlet_enthalpy, _ = interpolate_enthalpy(
+        challenge["fluid"], challenge["inlet_c"], challenge["pressure_kpa"]
+    )
+    outlet_enthalpy, _ = interpolate_enthalpy(
+        challenge["fluid"], challenge["outlet_c"], challenge["pressure_kpa"]
+    )
     enthalpy_drop = inlet_enthalpy - outlet_enthalpy
     return challenge["heat_rejected_kw"] / enthalpy_drop
 
@@ -316,22 +354,34 @@ def challenge_conditions_met(challenge, result):
     actual_flow = result[f"{loop}_flow"]
     outlet_stations = result["water_stations"] if loop == "water" else result["ammonia_stations"]
     outlet_temp = outlet_stations[-1]["Temperature (°C)"]
+    required_flow = challenge_required_flow(challenge)
     return (
-        abs(actual_flow - challenge_required_flow(challenge)) <= challenge["flow_tolerance"]
+        abs(actual_flow - required_flow)
+        <= max(0.005, required_flow * challenge["flow_tolerance_fraction"])
         and result["transfer"] >= challenge["mission"]["target"] - 0.05
         and abs(outlet_temp - challenge["outlet_c"]) <= 0.5
     )
 
 
+def shuffled_challenge_order():
+    water_cases = [i for i, case in enumerate(SYSTEM_CHALLENGES) if case["loop"] == "water"]
+    ammonia_cases = [i for i, case in enumerate(SYSTEM_CHALLENGES) if case["loop"] == "ammonia"]
+    random.shuffle(water_cases)
+    random.shuffle(ammonia_cases)
+    if random.choice((True, False)):
+        return [water_cases[0], ammonia_cases[0], water_cases[1], ammonia_cases[1]]
+    return [ammonia_cases[0], water_cases[0], ammonia_cases[1], water_cases[1]]
+
+
 def start_system_challenge():
-    order = list(range(len(SYSTEM_CHALLENGES)))
-    random.shuffle(order)
+    order = shuffled_challenge_order()
     challenge = SYSTEM_CHALLENGES[order[0]]
+    st.session_state.challenge_round = st.session_state.get("challenge_round", 0) + 1
     st.session_state.challenge_order = order
     st.session_state.challenge_position = 0
     st.session_state.challenge_active = True
-    st.session_state.challenge_setting = challenge["starting_setting"]
-    st.session_state.challenge_applied_setting = challenge["starting_setting"]
+    st.session_state.challenge_popup_open = True
+    st.session_state.challenge_current_setting = challenge["starting_setting"]
     st.session_state.challenge_feedback = None
 
 
@@ -339,20 +389,32 @@ def advance_system_challenge():
     order = st.session_state.challenge_order
     position = st.session_state.challenge_position + 1
     if position >= len(order):
-        order = list(range(len(SYSTEM_CHALLENGES)))
-        random.shuffle(order)
+        order = shuffled_challenge_order()
         position = 0
     challenge = SYSTEM_CHALLENGES[order[position]]
     st.session_state.challenge_order = order
     st.session_state.challenge_position = position
-    st.session_state.challenge_setting = challenge["starting_setting"]
-    st.session_state.challenge_applied_setting = challenge["starting_setting"]
+    st.session_state.challenge_popup_open = True
+    st.session_state.challenge_current_setting = challenge["starting_setting"]
     st.session_state.challenge_feedback = None
 
 
-@st.dialog("THERMAL FAULT · SFEE SETTING", width="large")
+def dismiss_system_challenge_popup():
+    st.session_state.challenge_popup_open = False
+
+
+def reopen_system_challenge_popup():
+    st.session_state.challenge_popup_open = True
+
+
+@st.dialog(
+    "THERMAL FAULT · SFEE SETTING",
+    width="large",
+    on_dismiss=dismiss_system_challenge_popup,
+)
 def show_system_challenge(challenge, result):
     position = st.session_state.challenge_position
+    slider_key = f"challenge_slider_{st.session_state.challenge_round}_{position}"
     count = len(SYSTEM_CHALLENGES)
     loop = challenge["loop"]
     curve = PUMP_CURVES[loop]
@@ -366,7 +428,7 @@ def show_system_challenge(challenge, result):
 
     given = st.columns(4)
     given[0].metric("Working fluid", challenge["fluid"])
-    given[1].metric("Reference pressure", f'{PROPERTY_TABLES[challenge["fluid"]]["pressure_kpa"]} kPa')
+    given[1].metric("Loop pressure", f'{challenge["pressure_kpa"]} kPa')
     given[2].metric("Inlet state", f'{challenge["inlet_c"]:.1f} °C')
     given[3].metric("Target outlet", f'{challenge["outlet_c"]:.1f} °C')
     st.metric("Heat rejected", f'{challenge["heat_rejected_kw"]:.1f} kW')
@@ -374,18 +436,18 @@ def show_system_challenge(challenge, result):
         f'**Pump calibration:** {curve["label"]} flow = '
         f'{curve["intercept"]:.3f} + {curve["slope"]:.4f} × command (%) kg/s.'
     )
-    st.caption("Use the steady-flow energy balance and your fluid-property data to determine the pump command. All other mission controls are locked.")
+    st.caption("Use the steady-flow energy balance and property data at the stated pressure to determine the pump command. The model accepts a 3% flow tolerance; all other mission controls are locked.")
 
     setting = st.slider(
         f'{curve["label"]} command',
         min_value=40,
         max_value=100,
         step=1,
-        key="challenge_setting",
+        key=slider_key,
         disabled=st.session_state.challenge_feedback == "correct",
     )
-    if setting != st.session_state.challenge_applied_setting:
-        st.session_state.challenge_applied_setting = setting
+    if setting != st.session_state.challenge_current_setting:
+        st.session_state.challenge_current_setting = setting
         st.session_state.challenge_feedback = None
         st.rerun(scope="app")
 
@@ -420,6 +482,7 @@ def show_system_challenge(challenge, result):
 
     if st.button("Exit challenge", use_container_width=True):
         st.session_state.challenge_active = False
+        st.session_state.challenge_popup_open = False
         st.rerun(scope="app")
 
 
@@ -464,6 +527,8 @@ for key, value in {
     "best_score": 0,
     "runs": 0,
     "challenge_active": False,
+    "challenge_popup_open": False,
+    "challenge_round": 0,
     "challenge_solved": 0,
     "challenge_attempts": 0,
     "challenge_streak": 0,
@@ -473,18 +538,25 @@ for key, value in {
 
 challenge_active = st.session_state.challenge_active
 active_challenge = None
+if challenge_active:
+    active_challenge = SYSTEM_CHALLENGES[
+        st.session_state.challenge_order[st.session_state.challenge_position]
+    ]
+    if "challenge_current_setting" not in st.session_state:
+        st.session_state.challenge_current_setting = active_challenge["starting_setting"]
+    if st.session_state.challenge_popup_open:
+        slider_key = f"challenge_slider_{st.session_state.challenge_round}_{st.session_state.challenge_position}"
+        if slider_key not in st.session_state:
+            st.session_state[slider_key] = st.session_state.challenge_current_setting
 submitted = False
 
 with st.sidebar:
     st.markdown('<div class="eyebrow">Mission control · 01</div>', unsafe_allow_html=True)
     if challenge_active:
-        active_challenge = SYSTEM_CHALLENGES[
-            st.session_state.challenge_order[st.session_state.challenge_position]
-        ]
         scenario_name = active_challenge["title"]
         scenario = active_challenge["mission"]
         controls = scenario.copy()
-        controls[active_challenge["loop"]] = st.session_state.challenge_setting
+        controls[active_challenge["loop"]] = st.session_state.challenge_current_setting
         water_pump = controls["water"]
         ammonia_pump = controls["ammonia"]
         radiator = controls["radiator"]
@@ -581,10 +653,21 @@ tab_ops, tab_learn, tab_log = st.tabs(
 with tab_ops:
     st.markdown(f'<div class="status {status_class}"><span class="mono">{status_text}</span></div>', unsafe_allow_html=True)
     if challenge_active:
-        st.info(
-            f"FAULT CHALLENGE ACTIVE · {st.session_state.challenge_solved} solved · "
-            f"{st.session_state.challenge_attempts} attempts · streak {st.session_state.challenge_streak}"
-        )
+        if st.session_state.challenge_popup_open:
+            st.info(
+                f"FAULT CHALLENGE ACTIVE · {st.session_state.challenge_solved} solved · "
+                f"{st.session_state.challenge_attempts} attempts · streak {st.session_state.challenge_streak}"
+            )
+        else:
+            st.button(
+                "Reopen active fault popup",
+                on_click=reopen_system_challenge_popup,
+                type="primary",
+            )
+            st.info(
+                f"FAULT CHALLENGE PAUSED · {st.session_state.challenge_solved} solved · "
+                f"{st.session_state.challenge_attempts} attempts · streak {st.session_state.challenge_streak}"
+            )
     else:
         st.button(
             "Launch SFEE fault challenge",
@@ -681,6 +764,29 @@ with tab_learn:
         - **Thermal margin** is the heat transferred minus the mission target. A non-negative margin earns a target-achieved result.
         """
     )
+    st.markdown("#### Slider settings in the steady-flow equation")
+    st.markdown(
+        "The pump sliders are commands in percent, not flow rates. These calibration curves convert the selected percentages to the mass-flow term used by the SFEE:"
+    )
+    st.latex(r"\dot m_{\mathrm{water}} = 0.12 + 0.0042\,p_{\mathrm{water}}\quad \mathrm{kg/s}")
+    st.latex(r"\dot m_{\mathrm{ammonia}} = 0.08 + 0.0030\,p_{\mathrm{ammonia}}\quad \mathrm{kg/s}")
+    st.caption("Here p is the slider number from 40 to 100. For example, 80% gives 0.456 kg/s water flow or 0.320 kg/s ammonia flow.")
+    st.markdown(
+        "The other two percentages set the modeled heat-transfer limit: let b be bypass % and r be radiator availability %. With flows in kg/s:"
+    )
+    st.latex(r"f_w=\min(1,\dot m_w/0.43),\qquad f_a=\min(1,\dot m_a/0.32)")
+    st.latex(r"\dot Q_{\mathrm{HX,max}}=22(1-b/100)f_w^{0.55}f_a^{0.35}\quad \mathrm{kW}")
+    st.latex(r"\dot Q_{\mathrm{rad,max}}=22(r/100)f_a^{0.7}\quad \mathrm{kW}")
+    st.latex(r"\dot Q_{\mathrm{transfer}}=\min(\mathrm{heat\ load},\dot Q_{\mathrm{HX,max}},\dot Q_{\mathrm{rad,max}})")
+    st.markdown(
+        "For a cooling stream with negligible shaft work and kinetic/potential-energy changes, use the resulting transfer as the heat removed:"
+    )
+    st.latex(r"\dot Q_{\mathrm{removed}}=\dot m(h_{\mathrm{in}}-h_{\mathrm{out}}),\qquad \dot m=\frac{\dot Q_{\mathrm{removed}}}{h_{\mathrm{in}}-h_{\mathrm{out}}}")
+    st.markdown(
+        "The classroom property model starts from the rounded reference-pressure h(T) rows and applies a small compressed-liquid correction at the case pressure:"
+    )
+    st.latex(r"h(T,P)\approx h_{\mathrm{table}}(T,P_{\mathrm{ref}})+v(T)(P-P_{\mathrm{ref}})")
+    st.caption("This pressure correction uses the app's estimated liquid density; it is an instructional approximation. For a real mission, use validated property tables at the specified pressure and phase. All displayed model data are illustrative.")
     st.markdown(
         """
         **NASA background:** [IATCS description and its water/ammonia heat-exchanger interface](https://ntrs.nasa.gov/citations/20110010958) ·
@@ -700,5 +806,5 @@ with tab_log:
     st.markdown("#### Operator reflection")
     st.markdown("Use the station telemetry to explain where pressure drops occur, how temperature changes across the heat exchanger, and which actuator most effectively restores thermal margin.")
 
-if challenge_active:
+if challenge_active and st.session_state.challenge_popup_open:
     show_system_challenge(active_challenge, result)

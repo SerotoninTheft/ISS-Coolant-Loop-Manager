@@ -813,7 +813,7 @@ def render_loop_svg(result):
     for loop, title, color, center_x, shared_index, shared_label, nodes in loops:
         stations = result[f"{loop}_stations"]
         mass_flow = result[f"{loop}_flow"]
-        orbit_duration = 3.0 / mass_flow
+        orbit_duration = 2.0 / mass_flow
         svg.append(
             f'<circle cx="{center_x}" cy="{center_y}" r="{radius}" fill="{color}" fill-opacity=".04" '
             f'stroke="{color}" stroke-width="3"/>'

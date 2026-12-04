@@ -1,6 +1,8 @@
 import random
+from pathlib import Path
 
 import streamlit as st
+import streamlit.components.v1 as components
 from CoolProp.CoolProp import PropsSI, set_reference_state
 
 
@@ -986,8 +988,8 @@ else:
         else "THERMAL ALERT · Heat rejection is below target. Prioritize radiator capacity and loop flow."
     )
 
-tab_ops, tab_learn, tab_log = st.tabs(
-    ["COMMAND DECK", "LEARN THE LOOPS", "MISSION LOG"]
+tab_ops, tab_learn, tab_log, tab_build = st.tabs(
+    ["COMMAND DECK", "LEARN THE LOOPS", "MISSION LOG", "LOOP CHALLENGE"]
 )
 with tab_ops:
     st.markdown(f'<div class="status {status_class}"><span class="mono">{status_text}</span></div>', unsafe_allow_html=True)
@@ -1171,6 +1173,10 @@ with tab_log:
     log_cols[2].metric("Checks run", st.session_state.runs)
     st.markdown("#### Operator reflection")
     st.markdown("Use the station telemetry to explain where pressure drops occur, how temperature changes across the heat exchanger, and which actuator most effectively restores thermal margin.")
+
+with tab_build:
+    challenge_html = Path(__file__).with_name("loop-challenge.html").read_text(encoding="utf-8")
+    components.html(challenge_html, height=540, scrolling=True)
 
 if challenge_active and st.session_state.challenge_popup_open:
     show_system_challenge(active_challenge, result)

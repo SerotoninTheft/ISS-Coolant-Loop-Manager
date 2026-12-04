@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; color: #e7f2f4; font: 15px/1.45 system-ui, sans-serif; color-scheme: dark; }
+  h2 { margin: 0; font-size: 1.35rem; }
+  p { color: #a9bec5; margin: .35rem 0 1rem; }
+  .board { position: relative; display: grid; grid-template: repeat(3, 88px) / repeat(3, minmax(0, 1fr)); align-items: center; justify-items: center; border: 1px solid #28404a; border-radius: 16px; background: radial-gradient(ellipse at center, #182d37, #0e1b23); }
+  .pipes { position: absolute; width: 100%; height: 100%; pointer-events: none; }
+  .water { --accent: #68e0c1; }
+  .ammonia { --accent: #6bb7ff; }
+  .shared { --accent: #dad1ff; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  button:focus-visible { outline: 3px solid #f6bf66; outline-offset: 3px; }
+  .slot { z-index: 1; width: min(88%, 175px); min-height: 50px; padding: .3rem .15rem; border: 1px dashed var(--accent); border-radius: 10px; background: #101e27; color: var(--accent); font-size: clamp(.68rem, 2.6vw, .88rem); overflow-wrap: anywhere; }
+  .slot.filled, .slot.over { border-style: solid; background: #203743; }
+  .slot.wrong { border-color: #ff9b90; color: #ffb1a8; }
+  .slot small { display: block; }
+  .legend { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: .7rem 0; font-size: .84rem; }
+  .legend span { color: var(--accent); }
+  .legend span::before { content: '●'; margin-right: .4em; }
+  .tray { display: flex; flex-wrap: wrap; gap: .4rem; min-height: 76px; align-content: start; }
+  .piece, #reset { border: 1px solid #41616e; border-radius: 8px; background: #172b35; padding: .35rem .65rem; font-size: .85rem; }
+  .piece { cursor: grab; }
+  .piece[aria-pressed="true"] { border-color: #f6bf66; color: #ffe0a8; }
+  .footer { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-top: .5rem; }
+  #feedback { color: #b6cbd1; }
+  #feedback.error { color: #ffb1a8; }
+  #feedback.success { color: #9cead7; font-weight: 700; }
+  @media (max-width: 420px) {
+    .board { grid-template-rows: repeat(3, 78px); }
+    .tray { min-height: 108px; }
+  }
+</style>
+</head>
+<body>
+<h2>Build the coolant loops</h2>
+<p>Follow the arrows. Drag a component to a slot, or select a component and then select a slot.</p>
+
+<div class="board" aria-label="Coolant loop diagram">
+  <svg class="pipes" viewBox="0 0 600 264" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <marker id="water-arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path fill="#68e0c1" d="M0 0L10 5L0 10Z"/></marker>
+      <marker id="ammonia-arrow" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="3" markerHeight="3" orient="auto"><path fill="#6bb7ff" d="M0 0L10 5L0 10Z"/></marker>
+    </defs>
+    <path d="M300 132H165H100V88V44H300H500V88V132H435H300" fill="none" stroke="#68e0c1" stroke-width="3" marker-mid="url(#water-arrow)"/>
+    <path d="M300 132H435H500V176V220H300H100V176V132H165H300" fill="none" stroke="#6bb7ff" stroke-width="3" marker-mid="url(#ammonia-arrow)" transform="translate(0 5)"/>
+  </svg>
+  <button class="slot water" style="grid-area:1 / 1" data-position="loads" aria-label="Water loop slot 1">Empty slot</button>
+  <button class="slot water" style="grid-area:1 / 3" data-position="water-pump" aria-label="Water loop slot 2">Empty slot</button>
+  <button class="slot shared" style="grid-area:2 / 2" data-position="exchanger" aria-label="Shared slot">Shared slot</button>
+  <button class="slot ammonia" style="grid-area:3 / 3" data-position="ammonia-pump" aria-label="Ammonia loop slot 1">Empty slot</button>
+  <button class="slot ammonia" style="grid-area:3 / 1" data-position="radiator" aria-label="Ammonia loop slot 2">Empty slot</button>
+</div>
+<div class="legend">
+  <span class="water">Internal water loop</span><span class="ammonia">External ammonia loop</span><span class="shared">Shared component</span>
+</div>
+<div class="tray" aria-label="Available components"></div>
+<div class="footer">
+  <span id="feedback" role="status">0 of 5 components placed</span>
+  <button id="reset" type="button">Reset</button>
+</div>
+
+<script>
+  const components = {
+    radiator: "Radiator panels",
+    "water-pump": "Water pump",
+    exchanger: "Heat exchanger",
+    loads: "Cabin & equipment loads",
+    "ammonia-pump": "Ammonia pump",
+  };
+  const slots = [...document.querySelectorAll(".slot")];
+  const tray = document.querySelector(".tray");
+  const feedback = document.querySelector("#feedback");
+  const placed = new Set();
+  let selected = null;
+
+  function select(component) {
+    selected = component;
+    for (const piece of tray.querySelectorAll("button")) {
+      piece.setAttribute("aria-pressed", String(piece.dataset.component === selected));
+    }
+  }
+
+  function place(slot, component) {
+    if (!component || !Object.hasOwn(components, component) || placed.has(component)) return;
+    for (const candidate of slots) candidate.classList.remove("wrong");
+    if (component !== slot.dataset.position) {
+      slot.classList.add("wrong");
+      feedback.className = "error";
+      feedback.textContent = slot.classList.contains("filled")
+        ? "That slot is already filled. Try an empty slot."
+        : `${components[component]} goes in a different slot. Try again.`;
+      return;
+    }
+
+    placed.add(component);
+    slot.textContent = components[component];
+    slot.classList.add("filled");
+    slot.setAttribute("aria-label", `${slot.dataset.label}: ${components[component]} placed`);
+    tray.querySelector(`[data-component="${component}"]`).remove();
+    select(null);
+    const complete = placed.size === slots.length;
+    feedback.className = complete ? "success" : "";
+    feedback.textContent = complete
+      ? "Well done! Both coolant loops are correctly connected."
+      : `Correct. ${placed.size} of ${slots.length} components placed.`;
+    if (!complete) tray.querySelector("button").focus({ preventScroll: true });
+  }
+
+  function reset() {
+    placed.clear();
+    select(null);
+    tray.replaceChildren();
+    for (const [component, label] of Object.entries(components)) {
+      const piece = document.createElement("button");
+      piece.type = "button";
+      piece.className = "piece";
+      piece.textContent = label;
+      piece.dataset.component = component;
+      piece.draggable = true;
+      piece.setAttribute("aria-pressed", "false");
+      piece.addEventListener("click", () => select(selected === component ? null : component));
+      piece.addEventListener("dragstart", event => {
+        select(component);
+        event.dataTransfer.setData("text/plain", component);
+        event.dataTransfer.effectAllowed = "move";
+      });
+      tray.append(piece);
+    }
+    for (const slot of slots) {
+      slot.classList.remove("filled", "wrong", "over");
+      slot.textContent = slot.classList.contains("shared") ? "Shared slot" : "Empty slot";
+      slot.setAttribute("aria-label", slot.dataset.label);
+    }
+    feedback.className = "";
+    feedback.textContent = `0 of ${slots.length} components placed`;
+  }
+
+  for (const slot of slots) {
+    slot.dataset.label = slot.getAttribute("aria-label");
+    slot.addEventListener("click", () => place(slot, selected));
+    slot.addEventListener("dragover", event => {
+      event.preventDefault();
+      slot.classList.add("over");
+    });
+    slot.addEventListener("dragleave", () => slot.classList.remove("over"));
+    slot.addEventListener("drop", event => {
+      event.preventDefault();
+      slot.classList.remove("over");
+      place(slot, event.dataTransfer.getData("text/plain"));
+    });
+  }
+  document.querySelector("#reset").addEventListener("click", reset);
+  reset();
+</script>
+</body>
+</html>

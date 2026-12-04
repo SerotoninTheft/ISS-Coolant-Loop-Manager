@@ -1186,7 +1186,7 @@ with tab_learn:
         [EATCS Port/Starboard ammonia loops described as single-phase and mechanically pumped](https://ntrs.nasa.gov/citations/20220003097)
         """
     )
-    st.info("This is a conceptual classroom model, not a validated thermodynamic solver or flight-system representation. Real systems require property tables, phase/state constraints, component maps, and mission-specific limits.")
+    st.info("This is a simplified model. Real systems require property tables, phase/state constraints, component maps, and mission-specific limits.")
 
 with tab_log:
     st.markdown("### Flight director's log")

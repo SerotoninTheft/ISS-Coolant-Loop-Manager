@@ -15,6 +15,7 @@ from thermal_model import (
 )
 
 
+# Configure the Streamlit page before rendering controls
 st.set_page_config(
     page_title="ISS coolant lab",
     page_icon="🛰️",
@@ -23,6 +24,7 @@ st.set_page_config(
 )
 
 
+# Regular mission presets and classroom temperature limits
 SCENARIOS = {
     "Nominal operations": {
         "load": NOMINAL_LOAD_KW,
@@ -57,6 +59,7 @@ SCENARIOS = {
     },
 }
 
+# Sample property tables shown in the learning tab
 PROPERTY_TABLES = {
     "Water": {
         "pressure_kpa": 300,
@@ -70,10 +73,12 @@ PROPERTY_TABLES = {
     },
 }
 
+# Pump slider limits and final SFEE flow tolerance
 PUMP_SETTING_MIN = 40
 PUMP_SETTING_MAX = 100
 CHALLENGE_FLOW_TOLERANCE = 0.03
 
+# Design operating points used to generate the SFEE incidents
 SYSTEM_CHALLENGES = [
     {
         "title": "Two-loop balance · water demand",
@@ -111,6 +116,7 @@ SYSTEM_CHALLENGES = [
 
 
 def starfield_background():
+    """Generate three reproducible star layers for the dashboard background"""
     rng = random.Random(42)
     layers = []
     for count, brightness in ((85, 0.26), (115, 0.18), (145, 0.12)):
@@ -128,6 +134,7 @@ def starfield_background():
     return ", ".join(layers)
 
 
+# Dashboard styling, animation, and accessibility preferences
 st.markdown(
     """
     <style>
@@ -209,6 +216,7 @@ st.markdown(
 
 
 def enthalpy_table_rows(fluid, states):
+    """Build display rows for enthalpy at the given temperatures and pressures"""
     return [
         {
             "Temperature (°C)": round(temperature, 3),
@@ -220,7 +228,7 @@ def enthalpy_table_rows(fluid, states):
 
 
 def challenge_calculation_answers(challenge):
-    """Return expected intermediate results for the two-loop SFEE worksheet."""
+    """Return expected intermediate results for the two-loop SFEE worksheet"""
     reference = challenge["reference"]
     reference_flow = PUMP_CURVES[reference["loop"]]["flow"] * reference["pump_setting"] / 100
     reference_inlet_h = enthalpy_at_state(
@@ -272,6 +280,7 @@ def challenge_calculation_answers(challenge):
     ]
 
 
+# Accepted numerical tolerances for individual worksheet answers
 CHALLENGE_STEP_TOLERANCES = {
     "reference_flow": 0.0015,
     "reference_delta_h": 0.35,
@@ -283,6 +292,7 @@ CHALLENGE_STEP_TOLERANCES = {
 
 
 def challenge_step_matches(challenge, step, submitted_values):
+    """Grade one worksheet step using its numerical tolerances"""
     expected = challenge["answers"][step - 1]
     if step in (2, 4):
         side = "reference" if step == 2 else "target"
@@ -305,6 +315,7 @@ def challenge_step_matches(challenge, step, submitted_values):
 
 
 def challenge_conditions_met(challenge, result):
+    """Check live flow, exchanger duty, and the target-side outlet state"""
     loop = challenge["loop"]
     actual_flow = result[f"{loop}_flow"]
     _, outlet_index = EXCHANGER_CONNECTIONS[loop]
@@ -320,7 +331,9 @@ def challenge_conditions_met(challenge, result):
 
 
 def prepare_challenges(definitions):
+    """Generate each incident’s states and verify its design pump command"""
     def measured_states(loop, result):
+        """Extract the exchanger inlet and outlet states for one loop"""
         inlet_index, outlet_index = EXCHANGER_CONNECTIONS[loop]
         states = result[f"{loop}_states"]
         inlet_c, inlet_pressure = states[inlet_index]
@@ -359,10 +372,12 @@ def prepare_challenges(definitions):
     return cases
 
 
+# Generate the worksheet states before the player starts a challenge
 SYSTEM_CHALLENGES = prepare_challenges(SYSTEM_CHALLENGES)
 
 
 def shuffled_challenge_order():
+    """Shuffle incidents while alternating water and ammonia targets"""
     water_cases = [i for i, case in enumerate(SYSTEM_CHALLENGES) if case["loop"] == "water"]
     ammonia_cases = [i for i, case in enumerate(SYSTEM_CHALLENGES) if case["loop"] == "ammonia"]
     random.shuffle(water_cases)
@@ -373,6 +388,7 @@ def shuffled_challenge_order():
 
 
 def open_challenge_incident(order, position):
+    """Load an incident and reset its worksheet and pump control"""
     challenge = SYSTEM_CHALLENGES[order[position]]
     st.session_state.challenge_order = order
     st.session_state.challenge_position = position
@@ -386,12 +402,14 @@ def open_challenge_incident(order, position):
 
 
 def start_system_challenge():
+    """Start a new round and open its first incident"""
     st.session_state.challenge_round += 1
     st.session_state.challenge_active = True
     open_challenge_incident(shuffled_challenge_order(), 0)
 
 
 def advance_system_challenge():
+    """Open the next incident or start a fresh round"""
     order = st.session_state.challenge_order
     position = st.session_state.challenge_position + 1
     if position >= len(order):
@@ -402,10 +420,12 @@ def advance_system_challenge():
 
 
 def dismiss_system_challenge_popup():
+    """Close the worksheet dialog while retaining incident progress"""
     st.session_state.challenge_popup_open = False
 
 
 def reopen_system_challenge_popup():
+    """Show the worksheet dialog for the current incident"""
     st.session_state.challenge_popup_open = True
 
 
@@ -415,6 +435,7 @@ def reopen_system_challenge_popup():
     on_dismiss=dismiss_system_challenge_popup,
 )
 def show_system_challenge(challenge, result):
+    """Render the SFEE worksheet and the final pump-setting check"""
     position = st.session_state.challenge_position
     slider_key = f"challenge_slider_{st.session_state.challenge_round}_{position}"
     count = len(SYSTEM_CHALLENGES)
@@ -431,6 +452,7 @@ def show_system_challenge(challenge, result):
     reference = challenge["reference"]
 
     def show_state_data(title, state):
+        """Display the given inlet and outlet conditions for one fluid"""
         st.markdown(f"#### {title} · {state['loop'].upper()} / {state['fluid']}")
         inlet, outlet = st.columns(2)
         inlet.metric(
@@ -449,6 +471,7 @@ def show_system_challenge(challenge, result):
     )
     show_state_data("Loop to size", challenge)
 
+    # Worksheet steps and their numeric input fields
     steps = [
         (
             "Reference circulation",
@@ -559,6 +582,7 @@ def show_system_challenge(challenge, result):
     elif st.session_state.challenge_work_feedback == "incorrect":
         st.warning("That step does not balance yet. Recheck the state properties and units.")
 
+    # Unlock the pump command after the worksheet is verified
     if st.session_state.challenge_work_complete:
         st.markdown("### Apply the calculated command")
         minimum_flow = curve["flow"] * PUMP_SETTING_MIN / 100
@@ -622,7 +646,7 @@ def show_system_challenge(challenge, result):
 
 
 def render_loop_svg(result):
-    """Draw two circular coolant paths with a shared heat exchanger."""
+    """Draw two circular coolant paths with a shared heat exchanger"""
     center_y, radius = 216, 145
     exchanger_x = 445
     loops = (
@@ -634,6 +658,7 @@ def render_loop_svg(result):
     ]
 
     def point_on_loop(center_x, angle):
+        """Convert an angle on a loop to SVG coordinates"""
         radians = math.radians(angle)
         return center_x + radius * math.cos(radians), center_y + radius * math.sin(radians)
 
@@ -687,6 +712,7 @@ def render_loop_svg(result):
     return "".join(svg)
 
 
+# Initialize dashboard and challenge state for the current session
 for key, value in {
     "best_score": 0,
     "runs": 0,
@@ -705,6 +731,7 @@ for key, value in {
         st.session_state[key] = value
 
 challenge_active = st.session_state.challenge_active
+# Resolve the active incident and restore its slider value on reruns
 active_challenge = None
 if challenge_active:
     active_challenge = SYSTEM_CHALLENGES[
@@ -715,6 +742,7 @@ if challenge_active:
         if slider_key not in st.session_state:
             st.session_state[slider_key] = st.session_state.challenge_current_setting
 
+# Show regular mission controls or the current incident’s locked settings
 with st.sidebar:
     st.markdown('<div class="eyebrow">Mission control · 01</div>', unsafe_allow_html=True)
     if challenge_active:
@@ -772,6 +800,7 @@ with st.sidebar:
         if submitted:
             st.session_state.runs += 1
 
+# Solve the current operating point and update the mission score
 result = simulate(
     scenario["load"],
     water_pump,
@@ -824,9 +853,11 @@ else:
         else f"THERMAL ALERT · {limiting_state} is above its temperature limit."
     )
 
+# Dashboard navigation and tab content
 tab_ops, tab_learn, tab_log, tab_build = st.tabs(
     ["COMMAND DECK", "LEARN THE LOOPS", "MISSION LOG", "BUILD THE LOOPS"]
 )
+# Command Deck status, metrics, circulation map, and telemetry
 with tab_ops:
     st.markdown(f'<div class="status {status_class}"><span class="mono">{status_text}</span></div>', unsafe_allow_html=True)
     if challenge_active:
@@ -897,6 +928,7 @@ with tab_ops:
         st.dataframe(result["ammonia_stations"], width="stretch", hide_index=True)
     st.caption("Density is calculated from the temperature and pressure of each connection.")
 
+# Background material, model equations, and example property tables
 with tab_learn:
     st.markdown("### Follow the heat")
     st.markdown('<div class="small-copy">At a high level, the internal water-based IATCS collects heat and the external ammonia-based EATCS rejects it through radiator panels. They exchange heat across a heat exchanger without mixing fluids. The real EATCS has independent Port/P1 (Loop A) and Starboard/S1 (Loop B) circuits; this game traces Loop A as its representative ammonia path.</div>', unsafe_allow_html=True)
@@ -1017,6 +1049,7 @@ with tab_learn:
     )
     st.info("This is a simplified model. Real systems require property tables, phase/state constraints, component maps, and mission-specific limits.")
 
+# Mission summary and operator reflection
 with tab_log:
     st.markdown("### Flight director's log")
     st.markdown(f'<div class="panel"><div class="panel-head"><div class="panel-title">Current run · {scenario_name}</div><div class="signal"><span class="dot"></span>CHECK #{st.session_state.runs:02d}</div></div><div class="small-copy">{scenario["brief"]}</div></div>', unsafe_allow_html=True)
@@ -1028,9 +1061,11 @@ with tab_log:
     st.markdown("#### Operator reflection")
     st.markdown("Use the station telemetry to explain where pressure drops occur, how temperature changes across the heat exchanger, and which actuator most effectively restores thermal margin.")
 
+# Embed the standalone component-placement exercise
 with tab_build:
     challenge_html = Path(__file__).with_name("loop-challenge.html").read_text(encoding="utf-8")
     components.html(challenge_html, height=540, scrolling=True)
 
+# Render the active worksheet dialog when it is open
 if challenge_active and st.session_state.challenge_popup_open:
     show_system_challenge(active_challenge, result)

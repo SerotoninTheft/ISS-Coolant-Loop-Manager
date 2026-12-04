@@ -1,3 +1,4 @@
+import math
 import random
 from pathlib import Path
 from urllib.parse import quote
@@ -821,19 +822,19 @@ def render_loop_svg(result):
     center_y, radius = 216, 145
     exchanger_x = 445
     loops = (
-        ("water", "WATER", "#68e0c1", 300,
-         ((155, 216, "IATCS load", 100, 220), (300, 71, "Water pump", 300, 49)),
-         ((209, 132), (391, 132), (300, 332))),
-        ("ammonia", "NH₃", "#6bb7ff", 590,
-         ((590, 71, "Ammonia pump", 590, 49), (735, 216, "Radiator", 790, 220)),
-         ((499, 132), (681, 132), (590, 332))),
+        ("water", "WATER", "#68e0c1", 300, 120, ((120, "IATCS load"), (240, "Water pump"))),
+        ("ammonia", "NH₃", "#6bb7ff", 590, 180, ((300, "Ammonia pump"), (60, "Radiator"))),
     )
     svg = [
         '<svg viewBox="0 24 890 360" role="img" aria-label="Water and ammonia coolant loops sharing a heat exchanger">',
     ]
 
+    def point_on_loop(center_x, angle):
+        radians = math.radians(angle)
+        return center_x + radius * math.cos(radians), center_y + radius * math.sin(radians)
+
     svg.append('<g text-anchor="middle" font-family="ui-monospace, Menlo, monospace">')
-    for loop, title, color, center_x, nodes, reading_positions in loops:
+    for loop, title, color, center_x, first_connection_angle, nodes in loops:
         stations = result[f"{loop}_stations"]
         mass_flow = result[f"{loop}_flow"]
         orbit_duration = 2.0 / mass_flow
@@ -850,18 +851,24 @@ def render_loop_svg(result):
         svg.append(
             f'<text x="{center_x}" y="220" fill="{color}" font-size="18" font-weight="700">{title}</text>'
         )
-        for node_x, node_y, label, label_x, label_y in nodes:
+        for angle, label in nodes:
+            node_x, node_y = point_on_loop(center_x, angle)
+            label_y = node_y - 20 if node_y < center_y else node_y + 27
             svg.append(
-                f'<circle cx="{node_x}" cy="{node_y}" r="8" fill="#101d24" '
+                f'<circle cx="{node_x:.1f}" cy="{node_y:.1f}" r="8" fill="#101d24" '
                 f'stroke="{color}" stroke-width="3"/>'
             )
             svg.append(
-                f'<text x="{label_x}" y="{label_y}" fill="#e7f2f4" font-size="13">{label}</text>'
+                f'<text x="{node_x:.1f}" y="{label_y:.1f}" fill="#e7f2f4" font-size="13">{label}</text>'
             )
-        for station, (x, y) in zip(stations, reading_positions):
+        for index, station in enumerate(stations):
+            angle = first_connection_angle + 60 + 120 * index
+            x, y = point_on_loop(center_x, angle)
             reading = f'{station["Temperature (°C)"]:.1f}°C · {station["Pressure (kPa)"]} kPa'
             svg.append(
-                f'<text x="{x}" y="{y}" fill="{color}" font-size="12" font-weight="600">'
+                f'<rect x="{x - 67:.1f}" y="{y - 12:.1f}" width="134" height="24" rx="7" '
+                f'fill="#101d24" stroke="{color}" stroke-opacity=".35"/>'
+                f'<text x="{x:.1f}" y="{y + 4:.1f}" fill="{color}" font-size="12" font-weight="600">'
                 f'<title>{station["Connection"]}</title>{reading}</text>'
             )
 

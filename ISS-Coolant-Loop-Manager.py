@@ -174,6 +174,26 @@ st.markdown(
     :root { --ink:#e7f2f4; --muted:#89a5ac; --panel:#101d24; --line:#243840; --mint:#68e0c1; --blue:#6bb7ff; --amber:#f6bf66; }
     html, body, [class*="css"] { font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
     .stApp { background:radial-gradient(ellipse at 70% -15%,#18343c 0%,#0b151b 48%,#091116 100%); color:var(--ink); }
+    [data-testid="stMain"] {
+        background-image:
+            radial-gradient(circle at 23px 37px, #c6e2ff50 .65px, transparent 1.35px),
+            radial-gradient(circle at 67px 81px, #bad8ff34 .55px, transparent 1.25px),
+            radial-gradient(circle at 103px 19px, #e9f4ff58 .8px, transparent 1.55px),
+            radial-gradient(circle at 149px 107px, #9dc7ef38 .7px, transparent 1.35px);
+        background-size: 173px 149px, 227px 181px, 311px 253px, 379px 293px;
+        background-attachment: fixed;
+    }
+    @keyframes starfield-drift {
+        to { background-position: 0 -22px, 0 -16px, 0 -9px, 0 -5px; }
+    }
+    @supports (animation-timeline: scroll(self)) {
+        @media (prefers-reduced-motion: no-preference) {
+            [data-testid="stMain"] {
+                animation: starfield-drift linear both;
+                animation-timeline: scroll(self);
+            }
+        }
+    }
     [data-testid="stHeader"] { background:transparent; }
     [data-testid="stSidebar"] { background:#0d181e; border-right:1px solid #20343b; }
     [data-testid="stSidebar"] > div:first-child { padding-top:1.2rem; }

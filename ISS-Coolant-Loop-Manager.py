@@ -74,9 +74,12 @@ PROPERTY_TABLES = {
     },
 }
 
+PUMP_SETTING_MIN = 40
+PUMP_SETTING_MAX = 100
+
 PUMP_CURVES = {
     "water": {"intercept": 0.12, "slope": 0.0042, "label": "Water-loop pump"},
-    "ammonia": {"intercept": 0.08, "slope": 0.0030, "label": "Ammonia-loop pump"},
+    "ammonia": {"intercept": 0.06, "slope": 0.0035, "label": "Ammonia-loop pump"},
 }
 
 SYSTEM_CHALLENGES = [
@@ -206,8 +209,10 @@ st.markdown(
 
 def simulate(load, target, water_pump, ammonia_pump, radiator, bypass, challenge=None):
     """Return simplified station readings and mission performance."""
-    water_flow = 0.12 + water_pump * 0.0042
-    ammonia_flow = 0.08 + ammonia_pump * 0.0030
+    water_curve = PUMP_CURVES["water"]
+    ammonia_curve = PUMP_CURVES["ammonia"]
+    water_flow = water_curve["intercept"] + water_pump * water_curve["slope"]
+    ammonia_flow = ammonia_curve["intercept"] + ammonia_pump * ammonia_curve["slope"]
     water_factor = min(1.0, water_flow / 0.43)
     ammonia_factor = min(1.0, ammonia_flow / 0.32)
     exchanger_capacity = 22.0 * (1 - bypass / 100) * water_factor**0.55 * ammonia_factor**0.35
@@ -363,6 +368,38 @@ def challenge_conditions_met(challenge, result):
     )
 
 
+def required_pump_setting(challenge):
+    curve = PUMP_CURVES[challenge["loop"]]
+    return (challenge_required_flow(challenge) - curve["intercept"]) / curve["slope"]
+
+
+def validate_challenge_feasibility():
+    for challenge in SYSTEM_CHALLENGES:
+        target_setting = required_pump_setting(challenge)
+        if not PUMP_SETTING_MIN <= target_setting <= PUMP_SETTING_MAX:
+            raise ValueError(
+                f'{challenge["title"]} requires a pump setting outside '
+                f'{PUMP_SETTING_MIN}–{PUMP_SETTING_MAX}%.'
+            )
+
+        controls = challenge["mission"].copy()
+        controls[challenge["loop"]] = round(target_setting)
+        result = simulate(
+            controls["load"],
+            controls["target"],
+            controls["water"],
+            controls["ammonia"],
+            controls["radiator"],
+            controls["bypass"],
+            challenge=challenge,
+        )
+        if not challenge_conditions_met(challenge, result):
+            raise ValueError(f'{challenge["title"]} cannot meet its duty at the nearest slider setting.')
+
+
+validate_challenge_feasibility()
+
+
 def shuffled_challenge_order():
     water_cases = [i for i, case in enumerate(SYSTEM_CHALLENGES) if case["loop"] == "water"]
     ammonia_cases = [i for i, case in enumerate(SYSTEM_CHALLENGES) if case["loop"] == "ammonia"]
@@ -436,12 +473,19 @@ def show_system_challenge(challenge, result):
         f'**Pump calibration:** {curve["label"]} flow = '
         f'{curve["intercept"]:.3f} + {curve["slope"]:.4f} × command (%) kg/s.'
     )
-    st.caption("Use the steady-flow energy balance and property data at the stated pressure to determine the pump command. The model accepts a 3% flow tolerance; all other mission controls are locked.")
+    minimum_flow = curve["intercept"] + curve["slope"] * PUMP_SETTING_MIN
+    maximum_flow = curve["intercept"] + curve["slope"] * PUMP_SETTING_MAX
+    st.caption(
+        f"Slider range {PUMP_SETTING_MIN}–{PUMP_SETTING_MAX}% corresponds to "
+        f"{minimum_flow:.3f}–{maximum_flow:.3f} kg/s. Use the steady-flow energy balance "
+        "and property data at the stated pressure to determine the pump command. "
+        "Accepted flow tolerance: 3%; all other mission controls are locked."
+    )
 
     setting = st.slider(
         f'{curve["label"]} command',
-        min_value=40,
-        max_value=100,
+        min_value=PUMP_SETTING_MIN,
+        max_value=PUMP_SETTING_MAX,
         step=1,
         key=slider_key,
         disabled=st.session_state.challenge_feedback == "correct",
@@ -523,6 +567,94 @@ def render_loop_svg(result):
     return "".join(svg)
 
 
+def render_station_overlay_svg(result):
+    """Draw conceptual ISS hardware with both coolant circuits routed over it."""
+    water = result["water_stations"]
+    ammonia = result["ammonia_stations"]
+
+    def module(x, width, label, subtitle=""):
+        return (
+            f'<g><rect x="{x}" y="236" width="{width}" height="48" rx="13" fill="url(#moduleFill)" stroke="#66828a" stroke-width="1.2"/>'
+            f'<path d="M{x + 12} 242 V278 M{x + width - 12} 242 V278" stroke="#88a4aa" stroke-opacity=".55"/>'
+            f'<text x="{x + width / 2}" y="257" text-anchor="middle" fill="#e1edef" font-size="10" font-weight="700" font-family="DM Mono,monospace">{label}</text>'
+            f'<text x="{x + width / 2}" y="273" text-anchor="middle" fill="#92a9ae" font-size="8" font-family="DM Sans,sans-serif">{subtitle}</text></g>'
+        )
+
+    def panel(x, y, label):
+        return (
+            f'<g><rect x="{x}" y="{y}" width="106" height="70" rx="5" fill="url(#radiatorFill)" stroke="#5c9db1"/>'
+            f'<path d="M{x + 12} {y + 6} V{y + 64} M{x + 25} {y + 6} V{y + 64} M{x + 38} {y + 6} V{y + 64} M{x + 51} {y + 6} V{y + 64} M{x + 64} {y + 6} V{y + 64} M{x + 77} {y + 6} V{y + 64} M{x + 90} {y + 6} V{y + 64}" stroke="#79c9dc" stroke-opacity=".58"/>'
+            f'<text x="{x + 53}" y="{y + 84}" text-anchor="middle" fill="#9bc5ce" font-size="8" font-family="DM Mono,monospace">{label}</text></g>'
+        )
+
+    def callout(x, y, label, station, color):
+        return (
+            f'<g><rect x="{x}" y="{y}" width="150" height="48" rx="9" fill="#0c1a21" stroke="{color}" stroke-opacity=".65"/>'
+            f'<circle cx="{x + 12}" cy="{y + 14}" r="3" fill="{color}"/>'
+            f'<text x="{x + 22}" y="{y + 17}" fill="#b9cdd1" font-size="8.5" font-weight="700" font-family="DM Mono,monospace">{label}</text>'
+            f'<text x="{x + 11}" y="{y + 36}" fill="#eef6f7" font-size="10" font-family="DM Mono,monospace">{station["Temperature (°C)"]:.1f}°C  ·  {station["Pressure (kPa)"]} kPa</text></g>'
+        )
+
+    svg = [
+        '<svg viewBox="0 0 1200 610" role="img" aria-label="Conceptual top-down ISS layout with overlaid water and ammonia coolant loops">',
+        '<defs>',
+        '<linearGradient id="moduleFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#324b55"/><stop offset="1" stop-color="#1a2e37"/></linearGradient>',
+        '<linearGradient id="radiatorFill" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#183849"/><stop offset="1" stop-color="#0e2634"/></linearGradient>',
+        '<pattern id="solarCells" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#102638"/><path d="M12 0H0V12" fill="none" stroke="#34718d" stroke-width=".8"/></pattern>',
+        '<marker id="overlayArrowWater" markerWidth="8" markerHeight="8" refX="5" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#68e0c1"/></marker>',
+        '<marker id="overlayArrowAmmonia" markerWidth="8" markerHeight="8" refX="5" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#6bb7ff"/></marker>',
+        '</defs>',
+        '<rect x="1" y="1" width="1198" height="608" rx="16" fill="#0b161d" stroke="#233a43"/>',
+        '<text x="30" y="34" fill="#68e0c1" font-size="10" letter-spacing="2" font-family="DM Mono,monospace">ISS · TOP-DOWN FUNCTIONAL LAYOUT</text>',
+        '<text x="1170" y="34" text-anchor="end" fill="#78939b" font-size="9" letter-spacing="1.3" font-family="DM Mono,monospace">CONCEPTUAL ROUTING · NOT TO SCALE</text>',
+        '<text x="74" y="165" fill="#7397a4" font-size="8" letter-spacing="1" font-family="DM Mono,monospace">SOLAR ARRAY</text>',
+        '<rect x="70" y="180" width="118" height="248" rx="5" fill="url(#solarCells)" stroke="#34718d"/>',
+        '<path d="M129 180V428 M70 242H188 M70 304H188 M70 366H188" stroke="#4b8aa3" stroke-opacity=".7"/>',
+        '<text x="1015" y="165" fill="#7397a4" font-size="8" letter-spacing="1" font-family="DM Mono,monospace">SOLAR ARRAY</text>',
+        '<rect x="1012" y="180" width="118" height="248" rx="5" fill="url(#solarCells)" stroke="#34718d"/>',
+        '<path d="M1071 180V428 M1012 242H1130 M1012 304H1130 M1012 366H1130" stroke="#4b8aa3" stroke-opacity=".7"/>',
+        '<rect x="155" y="291" width="890" height="28" rx="8" fill="#263d47" stroke="#526a73"/>',
+        '<path d="M175 305H1025 M220 292V318 M285 292V318 M350 292V318 M850 292V318 M915 292V318 M980 292V318" stroke="#789097" stroke-opacity=".55"/>',
+        '<text x="175" y="332" fill="#708990" font-size="8" font-family="DM Mono,monospace">INTEGRATED TRUSS / EXTERNAL LOOP STRUCTURE</text>',
+        module(250, 145, "CREW HABITAT", "crew cabins · equipment loads"),
+        module(395, 142, "US LAB · DESTINY", "internal thermal control"),
+        module(537, 94, "HARMONY", "node 2"),
+        module(631, 116, "COLUMBUS", "research module"),
+        module(747, 116, "KIBO", "experiment module"),
+        '<rect x="484" y="355" width="112" height="28" rx="8" fill="#1a2c34" stroke="#526a73"/>',
+        '<text x="540" y="373" text-anchor="middle" fill="#9cb1b5" font-size="8" font-family="DM Mono,monospace">AIRLOCK / DOCKING</text>',
+        panel(865, 139, "EATCS RADIATOR A"),
+        panel(865, 381, "EATCS RADIATOR B"),
+        '<path d="M310 350 H470 H630 H790 C850 350 865 390 810 408 H300 C250 408 260 360 310 350" fill="none" stroke="#68e0c1" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-mid="url(#overlayArrowWater)"/>',
+        '<path d="M640 338 C650 278 654 198 710 184 H895 V173 M895 173 V425 C895 466 806 467 775 420 C742 372 697 350 640 338" fill="none" stroke="#6bb7ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" marker-mid="url(#overlayArrowAmmonia)"/>',
+        '<path d="M310 350V476 M470 350V476 M630 350V476 M790 350V476" fill="none" stroke="#68e0c1" stroke-opacity=".38" stroke-width="1" stroke-dasharray="3 4"/>',
+        '<path d="M640 338L510 160 M710 184L690 122 M895 173L975 98 M895 425L975 519" fill="none" stroke="#6bb7ff" stroke-opacity=".35" stroke-width="1" stroke-dasharray="3 4"/>',
+    ]
+
+    for x, color in ((310, "#68e0c1"), (470, "#68e0c1"), (630, "#68e0c1"), (790, "#68e0c1")):
+        svg.append(f'<circle cx="{x}" cy="350" r="7" fill="#0b191e" stroke="{color}" stroke-width="3"/>')
+    for x, y in ((640, 338), (710, 184), (895, 173), (895, 425)):
+        svg.append(f'<circle cx="{x}" cy="{y}" r="6" fill="#0b1720" stroke="#6bb7ff" stroke-width="3"/>')
+
+    svg.extend(
+        [
+            callout(235, 476, "IATCS · LOAD RETURN", water[0], "#68e0c1"),
+            callout(395, 476, "WATER PUMP", water[1], "#68e0c1"),
+            callout(555, 476, "HEAT EXCHANGER · WATER", water[2], "#68e0c1"),
+            callout(715, 476, "SUPPLY TO EQUIPMENT", water[3], "#68e0c1"),
+            callout(435, 112, "HEAT EXCHANGER · NH₃", ammonia[0], "#6bb7ff"),
+            callout(615, 74, "AMMONIA PUMP", ammonia[1], "#6bb7ff"),
+            callout(900, 74, "RADIATOR INLET", ammonia[2], "#6bb7ff"),
+            callout(900, 495, "RADIATOR OUTLET", ammonia[3], "#6bb7ff"),
+            '<circle cx="45" cy="556" r="4" fill="#68e0c1"/><text x="56" y="560" fill="#9ab2b8" font-size="9" font-family="DM Mono,monospace">INTERNAL WATER LOOP</text>',
+            '<circle cx="250" cy="556" r="4" fill="#6bb7ff"/><text x="261" y="560" fill="#9ab2b8" font-size="9" font-family="DM Mono,monospace">EXTERNAL AMMONIA LOOP</text>',
+            '<text x="1170" y="584" text-anchor="end" fill="#718a91" font-size="8" font-family="DM Sans,sans-serif">Functional placement is illustrative; actual station routing and hardware arrangement are more complex.</text>',
+            "</svg>",
+        ]
+    )
+    return "".join(svg)
+
+
 for key, value in {
     "best_score": 0,
     "runs": 0,
@@ -593,8 +725,8 @@ with st.sidebar:
                 unsafe_allow_html=True,
             )
             st.markdown("#### Actuator settings")
-            water_pump = st.slider("Water-loop pump", 40, 100, scenario["water"], format="%d%%")
-            ammonia_pump = st.slider("Ammonia-loop pump", 40, 100, scenario["ammonia"], format="%d%%")
+            water_pump = st.slider("Water-loop pump", PUMP_SETTING_MIN, PUMP_SETTING_MAX, scenario["water"], format="%d%%")
+            ammonia_pump = st.slider("Ammonia-loop pump", PUMP_SETTING_MIN, PUMP_SETTING_MAX, scenario["ammonia"], format="%d%%")
             radiator = st.slider("Radiator availability", 40, 100, scenario["radiator"], format="%d%%")
             bypass = st.slider("Heat-exchanger bypass", 0, 60, scenario["bypass"], format="%d%%")
             submitted = st.form_submit_button("Run thermal check", use_container_width=True)
@@ -703,6 +835,20 @@ with tab_ops:
     )
 
     st.markdown("")
+    st.markdown(
+        f"""
+        <div class="panel">
+          <div class="panel-head">
+            <div><div class="panel-title">ISS top-down · coolant routing overlay</div><div class="panel-note">Equipment locations and live sensor readings · functional arrangement, not to scale</div></div>
+            <div class="signal"><span class="dot"></span>STATION VIEW</div>
+          </div>
+          {render_station_overlay_svg(result)}
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown("")
     left, right = st.columns(2)
     with left:
         st.markdown("#### Water loop · station telemetry")
@@ -769,8 +915,8 @@ with tab_learn:
         "The pump sliders are commands in percent, not flow rates. These calibration curves convert the selected percentages to the mass-flow term used by the SFEE:"
     )
     st.latex(r"\dot m_{\mathrm{water}} = 0.12 + 0.0042\,p_{\mathrm{water}}\quad \mathrm{kg/s}")
-    st.latex(r"\dot m_{\mathrm{ammonia}} = 0.08 + 0.0030\,p_{\mathrm{ammonia}}\quad \mathrm{kg/s}")
-    st.caption("Here p is the slider number from 40 to 100. For example, 80% gives 0.456 kg/s water flow or 0.320 kg/s ammonia flow.")
+    st.latex(r"\dot m_{\mathrm{ammonia}} = 0.06 + 0.0035\,p_{\mathrm{ammonia}}\quad \mathrm{kg/s}")
+    st.caption("Here p is the slider number from 40 to 100. For example, 80% gives 0.456 kg/s water flow or 0.340 kg/s ammonia flow.")
     st.markdown(
         "The other two percentages set the modeled heat-transfer limit: let b be bypass % and r be radiator availability %. With flows in kg/s:"
     )

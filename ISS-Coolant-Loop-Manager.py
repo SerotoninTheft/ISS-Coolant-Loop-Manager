@@ -49,32 +49,14 @@ PROPERTY_TABLES = {
     "Water": {
         "pressure_kpa": 300,
         "phase": "single-phase liquid",
-        "reference_note": "CoolProp HEOS reference state; values rounded to 0.001 kJ/kg.",
-        "rows": [
-            (0.0, 0.263),
-            (10.0, 42.313),
-            (20.0, 84.194),
-            (30.0, 126.004),
-            (40.0, 167.792),
-            (50.0, 209.590),
-            (60.0, 251.416),
-            (70.0, 293.285),
-            (80.0, 335.213),
-        ],
+        "reference_note": "CoolProp HEOS default enthalpy reference.",
+        "temperatures_c": (0.0, 10.0, 20.0, 30.0, 40.0, 50.0, 60.0, 70.0, 80.0),
     },
     "Ammonia": {
         "pressure_kpa": 1800,
         "phase": "single-phase liquid",
-        "reference_note": "CoolProp HEOS with the ASHRAE enthalpy reference; values rounded to 0.001 kJ/kg.",
-        "rows": [
-            (-20.0, 90.905),
-            (-10.0, 136.203),
-            (0.0, 181.950),
-            (10.0, 228.225),
-            (20.0, 275.140),
-            (30.0, 322.845),
-            (40.0, 371.546),
-        ],
+        "reference_note": "CoolProp HEOS ASHRAE enthalpy reference.",
+        "temperatures_c": (-20.0, -10.0, 0.0, 10.0, 20.0, 30.0, 40.0),
     },
 }
 
@@ -274,13 +256,13 @@ def simulate(load, target, water_pump, ammonia_pump, radiator, bypass, challenge
     if challenge:
         loop = challenge["loop"]
         flow = water_flow if loop == "water" else ammonia_flow
-        inlet_enthalpy, _ = enthalpy_at_state(
+        inlet_enthalpy = enthalpy_at_state(
             challenge["fluid"],
             challenge["inlet_c"],
             challenge["inlet_pressure_kpa"],
         )
         outlet_enthalpy = inlet_enthalpy - transfer / flow
-        outlet_temp, _ = interpolate_temperature(
+        outlet_temp = interpolate_temperature(
             challenge["fluid"],
             outlet_enthalpy,
             challenge["outlet_pressure_kpa"],
@@ -373,57 +355,43 @@ def simulate(load, target, water_pump, ammonia_pump, radiator, bypass, challenge
     }
 
 
-def interpolate_enthalpy_table(fluid, temperature_c):
-    table = PROPERTY_TABLES[fluid]
-    rows = table["rows"]
-    if not rows[0][0] <= temperature_c <= rows[-1][0]:
-        raise ValueError(f"{temperature_c}°C is outside the {fluid} reference table.")
-    for (t_low, h_low), (t_high, h_high) in zip(rows, rows[1:]):
-        if t_low <= temperature_c <= t_high:
-            fraction = (temperature_c - t_low) / (t_high - t_low)
-            enthalpy = h_low + fraction * (h_high - h_low)
-            return enthalpy, (t_low, h_low, t_high, h_high, fraction)
-    return rows[-1][1], (*rows[-1], *rows[-1], 0.0)
-
-
-def enthalpy_at_state(fluid, temperature_c, pressure_kpa=None):
-    table = PROPERTY_TABLES[fluid]
-    _, bracket = interpolate_enthalpy_table(fluid, temperature_c)
-    state_pressure = pressure_kpa if pressure_kpa is not None else table["pressure_kpa"]
-    enthalpy = PropsSI(
+def enthalpy_at_state(fluid, temperature_c, pressure_kpa):
+    return PropsSI(
         "H",
         "T",
         temperature_c + 273.15,
         "P",
-        state_pressure * 1000,
-        fluid,
+        pressure_kpa * 1000,
+        f"HEOS::{fluid}",
     ) / 1000
-    return enthalpy, bracket
 
 
-def interpolate_temperature(fluid, enthalpy, pressure_kpa=None):
-    rows = PROPERTY_TABLES[fluid]["rows"]
-    state_pressure = (
-        pressure_kpa
-        if pressure_kpa is not None
-        else PROPERTY_TABLES[fluid]["pressure_kpa"]
-    )
-    lower = rows[0][0]
-    upper = rows[-1][0]
-    lower_h, _ = enthalpy_at_state(fluid, lower, state_pressure)
-    upper_h, _ = enthalpy_at_state(fluid, upper, state_pressure)
+def enthalpy_table_rows(fluid, states):
+    return [
+        {
+            "Temperature (°C)": temperature,
+            "Pressure (kPa)": pressure,
+            "Enthalpy (kJ/kg)": round(enthalpy_at_state(fluid, temperature, pressure), 3),
+        }
+        for temperature, pressure in states
+    ]
+
+
+def interpolate_temperature(fluid, enthalpy, pressure_kpa):
+    temperatures = PROPERTY_TABLES[fluid]["temperatures_c"]
+    lower, upper = temperatures[0], temperatures[-1]
+    lower_h = enthalpy_at_state(fluid, lower, pressure_kpa)
+    upper_h = enthalpy_at_state(fluid, upper, pressure_kpa)
     if not lower_h <= enthalpy <= upper_h:
         raise ValueError(f"{enthalpy} kJ/kg is outside the {fluid} reference table.")
     for _ in range(40):
         midpoint = (lower + upper) / 2
-        midpoint_h, _ = enthalpy_at_state(fluid, midpoint, state_pressure)
+        midpoint_h = enthalpy_at_state(fluid, midpoint, pressure_kpa)
         if midpoint_h < enthalpy:
             lower = midpoint
         else:
             upper = midpoint
-    temperature = (lower + upper) / 2
-    _, bracket = enthalpy_at_state(fluid, temperature, state_pressure)
-    return temperature, bracket
+    return (lower + upper) / 2
 
 
 def challenge_calculation_answers(challenge):
@@ -434,12 +402,12 @@ def challenge_calculation_answers(challenge):
         reference_curve["intercept"]
         + reference_curve["slope"] * reference["pump_setting"]
     )
-    reference_inlet_h, _ = enthalpy_at_state(
+    reference_inlet_h = enthalpy_at_state(
         reference["fluid"],
         reference["inlet_c"],
         reference["inlet_pressure_kpa"],
     )
-    reference_outlet_h, _ = enthalpy_at_state(
+    reference_outlet_h = enthalpy_at_state(
         reference["fluid"],
         reference["outlet_c"],
         reference["outlet_pressure_kpa"],
@@ -447,12 +415,12 @@ def challenge_calculation_answers(challenge):
     reference_delta_h = reference_inlet_h - reference_outlet_h
     heat_duty = reference_flow * reference_delta_h
 
-    target_inlet_h, _ = enthalpy_at_state(
+    target_inlet_h = enthalpy_at_state(
         challenge["fluid"],
         challenge["inlet_c"],
         challenge["inlet_pressure_kpa"],
     )
-    target_outlet_h, _ = enthalpy_at_state(
+    target_outlet_h = enthalpy_at_state(
         challenge["fluid"],
         challenge["outlet_c"],
         challenge["outlet_pressure_kpa"],
@@ -677,11 +645,11 @@ def show_system_challenge(challenge, result):
             [("reference_flow", "Reference-loop flow (kg/s)", "%.4f", 0.001)],
         ),
         (
-            "Reference-side enthalpy change",
+            "Reference-side enthalpy drop",
             [
                 ("reference_inlet_h", "Reference inlet enthalpy (kJ/kg)", "%.2f", 0.1),
                 ("reference_outlet_h", "Reference outlet enthalpy (kJ/kg)", "%.2f", 0.1),
-                ("reference_delta_h", "Reference enthalpy change (kJ/kg)", "%.2f", 0.1),
+                ("reference_delta_h", "Reference enthalpy drop, inlet minus outlet (kJ/kg)", "%.2f", 0.1),
             ],
         ),
         (
@@ -689,11 +657,11 @@ def show_system_challenge(challenge, result):
             [("heat_duty", "Transferred heat rate (kW)", "%.2f", 0.1)],
         ),
         (
-            "Target-side enthalpy change",
+            "Target-side enthalpy drop",
             [
                 ("target_inlet_h", "Target-loop inlet enthalpy (kJ/kg)", "%.2f", 0.1),
                 ("target_outlet_h", "Target-loop outlet enthalpy (kJ/kg)", "%.2f", 0.1),
-                ("target_delta_h", "Target-loop enthalpy change (kJ/kg)", "%.2f", 0.1),
+                ("target_delta_h", "Target-loop enthalpy drop, inlet minus outlet (kJ/kg)", "%.2f", 0.1),
             ],
         ),
         (
@@ -708,11 +676,29 @@ def show_system_challenge(challenge, result):
     if step <= len(steps):
         step_title, fields = steps[step - 1]
         st.markdown(f"### Calculation {step} of {len(steps)} · {step_title}")
-        st.caption(
-            "Use the reference property tables in Learn the Loops and your pressure-specific "
-            "property data. Enthalpy reference zeros can differ; use consistent enthalpy "
-            "differences. The target pump stays locked until all five calculation steps are verified."
-        )
+        if step in (2, 4):
+            state = reference if step == 2 else challenge
+            fluid = state["fluid"]
+            with st.expander(f"{fluid} enthalpy at the incident pressures", expanded=True):
+                st.caption(PROPERTY_TABLES[fluid]["reference_note"])
+                st.dataframe(
+                    enthalpy_table_rows(
+                        fluid,
+                        [
+                            (state["inlet_c"], state["inlet_pressure_kpa"]),
+                            (state["outlet_c"], state["outlet_pressure_kpa"]),
+                        ],
+                    ),
+                    width="stretch",
+                    hide_index=True,
+                )
+            st.caption("Enter the cooling drop as inlet enthalpy minus outlet enthalpy.")
+        elif step in (1, 5):
+            calibration = PUMP_CURVES[reference["loop"]] if step == 1 else curve
+            st.caption(
+                f"{calibration['label']} calibration · mass flow (kg/s) = "
+                f"{calibration['intercept']:.3f} + {calibration['slope']:.4f} × command (%)."
+            )
         form_key = f"challenge_work_{st.session_state.challenge_round}_{position}_{step}"
         with st.form(form_key):
             submitted_values = {}
@@ -1140,22 +1126,18 @@ with tab_learn:
     st.latex(r"\dot Q_{\mathrm{removed}}=\dot m(h_{\mathrm{in}}-h_{\mathrm{out}}),\qquad \dot m=\frac{\dot Q_{\mathrm{removed}}}{h_{\mathrm{in}}-h_{\mathrm{out}}}")
     st.markdown("#### Pressure-aware property tables")
     st.caption(
-        "Reference h(T) rows below are generated from CoolProp's real-fluid models at "
-        "the listed pressure. The challenge calculations evaluate h directly at each "
-        "state's temperature and pressure rather than applying a linear pressure correction."
+        "These tables use one pressure per fluid. For the worksheet, use the table in the "
+        "incident popup, which lists enthalpy at each state’s temperature and pressure."
     )
     property_columns = st.columns(2)
     for column, (fluid, table) in zip(property_columns, PROPERTY_TABLES.items()):
         with column:
             st.markdown(f"**{fluid} · {table['pressure_kpa']} kPa**")
             st.dataframe(
-                [
-                    {
-                        "Temperature (°C)": temperature,
-                        "Enthalpy (kJ/kg)": enthalpy,
-                    }
-                    for temperature, enthalpy in table["rows"]
-                ],
+                enthalpy_table_rows(
+                    fluid,
+                    [(temperature, table["pressure_kpa"]) for temperature in table["temperatures_c"]],
+                ),
                 width="stretch",
                 hide_index=True,
             )

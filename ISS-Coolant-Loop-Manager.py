@@ -27,7 +27,8 @@ SCENARIOS = {
     "Nominal operations": {
         "load": NOMINAL_LOAD_KW,
         "supply_limit": WATER_SUPPLY_C,
-        "brief": "Maintain cabin cooling while keeping both circuits inside their operating bands.",
+        "return_limit": 26.0,
+        "brief": "Start at the calibrated operating point and keep both water temperatures within their limits.",
         "water": 100,
         "ammonia": 100,
         "radiator": 100,
@@ -36,21 +37,23 @@ SCENARIOS = {
     "High crew heat load": {
         "load": 19.0,
         "supply_limit": 28.0,
-        "brief": "Crew activity has increased the heat load. Recover cooling margin without overdriving the pumps.",
-        "water": 88,
-        "ammonia": 86,
-        "radiator": 94,
+        "return_limit": 40.0,
+        "brief": "Crew activity has increased the heat load. Reduce exchanger bypass to recover cooling margin.",
+        "water": 100,
+        "ammonia": 100,
+        "radiator": 100,
         "bypass": 8,
     },
     "Radiator section unavailable": {
         "load": 15.0,
-        "supply_limit": 26.0,
+        "supply_limit": 27.0,
+        "return_limit": 37.0,
         "radiator_limit": 68,
         "brief": "A radiator panel is unavailable. Rebalance circulation and the heat-exchanger bypass to protect heat rejection.",
-        "water": 84,
-        "ammonia": 84,
+        "water": 100,
+        "ammonia": 100,
         "radiator": 68,
-        "bypass": 5,
+        "bypass": 8,
     },
 }
 
@@ -752,11 +755,11 @@ with st.sidebar:
     else:
         st.markdown("## Configure the loop")
         st.markdown('<div class="small-copy">Tune circulation, heat-exchanger bypass, and radiator availability. Submit to evaluate your operating point.</div>', unsafe_allow_html=True)
-        with st.form("mission_controls"):
-            scenario_name = st.selectbox("Mission scenario", list(SCENARIOS.keys()))
-            scenario = SCENARIOS[scenario_name]
+        scenario_name = st.selectbox("Mission scenario", list(SCENARIOS.keys()))
+        scenario = SCENARIOS[scenario_name]
+        with st.form(f"mission_controls_{scenario_name}"):
             st.markdown(
-                f'<div class="brief">{scenario["brief"]}<br><br><span class="mono">Heat load · {scenario["load"]:.0f} kW &nbsp; / &nbsp; Supply limit · {scenario["supply_limit"]:.0f} °C</span></div>',
+                f'<div class="brief">{scenario["brief"]}<br><br><span class="mono">Heat load · {scenario["load"]:.0f} kW &nbsp; / &nbsp; Water limits · {scenario["supply_limit"]:.0f} °C supply, {scenario["return_limit"]:.0f} °C return</span></div>',
                 unsafe_allow_html=True,
             )
             st.markdown("#### Actuator settings")
@@ -777,7 +780,12 @@ result = simulate(
     bypass,
 )
 supply_c, _ = result["water_states"][-1]
-margin = scenario.get("supply_limit", WATER_SUPPLY_C) - supply_c
+return_c, _ = result["water_states"][0]
+limits = scenario if not challenge_active else SCENARIOS["Nominal operations"]
+supply_margin = limits["supply_limit"] - supply_c
+return_margin = limits["return_limit"] - return_c
+margin = min(supply_margin, return_margin)
+limiting_state = "Water supply" if supply_margin <= return_margin else "Water return"
 score = max(0, min(100, round(100 + 5 * margin)))
 st.session_state.best_score = max(st.session_state.best_score, score)
 
@@ -809,11 +817,11 @@ if challenge_active:
 else:
     status_class = "status-good" if margin >= -0.05 else "status-warn" if margin >= -2 else "status-bad"
     status_text = (
-        "TARGET ACHIEVED · The modeled water supply is at or below its temperature limit."
+        "TARGET ACHIEVED · The modeled water supply and return meet their temperature limits."
         if margin >= -0.05
         else "MARGIN LOW · Adjust one or more controls to meet the mission cooling target."
         if margin >= -2
-        else "THERMAL ALERT · Water supply is above its temperature limit. Check radiator availability and exchanger bypass."
+        else f"THERMAL ALERT · {limiting_state} is above its temperature limit."
     )
 
 tab_ops, tab_learn, tab_log, tab_build = st.tabs(
@@ -851,7 +859,7 @@ with tab_ops:
     else:
         metrics = [
             ("Heat transferred", f'{result["transfer"]:.2f} kW', f'{result["radiator_duty"]:.2f} kW rejected at radiator'),
-            ("Thermal margin", f'{round(margin, 1) + 0.0:+.1f} °C', "supply limit minus modeled supply"),
+            ("Thermal margin", f'{round(margin, 1) + 0.0:+.1f} °C', f"{limiting_state.lower()} is limiting"),
             ("Mission score", f'{score} / 100', f'personal best {st.session_state.best_score}'),
         ]
     metrics.append(
@@ -944,9 +952,14 @@ with tab_learn:
         3. **Temperatures.** A gray-radiator balance sets the mean radiator temperature.
            A counterflow exchanger balance then determines the water supply temperature.
            Less active radiator area or more effective bypass generally raises the
-           temperature needed to reject the same load. Thermal margin is the scenario’s
-           water supply limit minus the solved supply temperature.
+           temperature needed to reject the same load. At fixed load, lower water flow
+           widens the supply-to-return temperature rise. Water supply can cool while
+           equipment return gets hotter.
         """
+    )
+    st.caption(
+        "Thermal margin is the smaller of the water supply and return temperature margins. "
+        "The scenario limits are classroom scoring thresholds."
     )
     st.latex(r"\dot m=\dot m_{\mathrm{ref}}\,p/100,\qquad \Delta P=\Delta P_{\mathrm{ref}}(p/100)^2,\qquad \Delta h_{\mathrm{pump}}\approx \Delta P/\rho_{\mathrm{ref}}")
     st.latex(r"\dot Q_{\mathrm{HX}}=\dot m_w(h_{w,\mathrm{in}}-h_{w,\mathrm{out}})=\dot m_a(h_{a,\mathrm{out}}-h_{a,\mathrm{in}})")

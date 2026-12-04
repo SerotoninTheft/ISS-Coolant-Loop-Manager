@@ -4,7 +4,7 @@ import streamlit as st
 
 
 st.set_page_config(
-    page_title="THERMAL OPS · ISS coolant lab",
+    page_title="ISS coolant lab",
     page_icon="🛰️",
     layout="wide",
     initial_sidebar_state="auto",

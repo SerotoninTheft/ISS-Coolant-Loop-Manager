@@ -989,7 +989,7 @@ else:
     )
 
 tab_ops, tab_learn, tab_log, tab_build = st.tabs(
-    ["COMMAND DECK", "LEARN THE LOOPS", "MISSION LOG", "LOOP CHALLENGE"]
+    ["COMMAND DECK", "LEARN THE LOOPS", "MISSION LOG", "BUILD THE LOOPS"]
 )
 with tab_ops:
     st.markdown(f'<div class="status {status_class}"><span class="mono">{status_text}</span></div>', unsafe_allow_html=True)

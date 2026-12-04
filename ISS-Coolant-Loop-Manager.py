@@ -753,7 +753,7 @@ with tab_learn:
         | Expansion valve | No direct equivalent | Control and bypass valves route or regulate flow, but do not throttle fluid to create a two-phase refrigeration cycle. |
         """
     )
-    st.markdown("The water-to-ammonia heat exchanger is the coupling between the two loops—not an evaporator or condenser. Heat moves through its walls; the water and ammonia stay in separate circuits.")
+    st.markdown("The water-to-ammonia heat exchanger is the coupling between the two loops, not an evaporator or condenser. Heat moves through its walls, and the water and ammonia stay in separate circuits.")
     st.caption("Terminology note: the NASA references below use IATCS, EATCS, and heat exchanger.")
     st.markdown("#### What changes when you move a control?")
     st.markdown(

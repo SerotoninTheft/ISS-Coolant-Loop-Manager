@@ -200,7 +200,7 @@ st.markdown(
         background-attachment: fixed;
     }
     @keyframes starfield-drift {
-        to { background-position: 0 -22px, 0 -14px, 0 -6px; }
+        to { background-position: 0 -66px, 0 -42px, 0 -18px; }
     }
     @supports (animation-timeline: scroll(self)) {
         @media (prefers-reduced-motion: no-preference) {

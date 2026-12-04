@@ -1,5 +1,6 @@
 import random
 from pathlib import Path
+from urllib.parse import quote
 
 import streamlit as st
 import streamlit.components.v1 as components
@@ -168,6 +169,24 @@ SYSTEM_CHALLENGES = [
     },
 ]
 
+def starfield_background():
+    rng = random.Random(42)
+    layers = []
+    for count, brightness in ((85, 0.26), (115, 0.18), (145, 0.12)):
+        stars = "".join(
+            f'<circle cx="{rng.randrange(1440)}" cy="{rng.randrange(1000)}" '
+            f'r="{rng.uniform(0.45, 1.2):.2f}" opacity="{rng.uniform(brightness / 2, brightness):.2f}"/>'
+            for _ in range(count)
+        )
+        svg = (
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1000" '
+            'preserveAspectRatio="xMidYMid slice" fill="#d8e9ff">'
+            f'{stars}</svg>'
+        )
+        layers.append(f'url("data:image/svg+xml,{quote(svg)}")')
+    return ", ".join(layers)
+
+
 st.markdown(
     """
     <style>
@@ -175,16 +194,13 @@ st.markdown(
     html, body, [class*="css"] { font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
     .stApp { background:radial-gradient(ellipse at 70% -15%,#18343c 0%,#0b151b 48%,#091116 100%); color:var(--ink); }
     [data-testid="stMain"] {
-        background-image:
-            radial-gradient(circle at 23px 37px, #c6e2ff50 .65px, transparent 1.35px),
-            radial-gradient(circle at 67px 81px, #bad8ff34 .55px, transparent 1.25px),
-            radial-gradient(circle at 103px 19px, #e9f4ff58 .8px, transparent 1.55px),
-            radial-gradient(circle at 149px 107px, #9dc7ef38 .7px, transparent 1.35px);
-        background-size: 173px 149px, 227px 181px, 311px 253px, 379px 293px;
+        background-image: STARFIELD_LAYERS;
+        background-size: 100% calc(100% + 24px);
+        background-repeat: no-repeat;
         background-attachment: fixed;
     }
     @keyframes starfield-drift {
-        to { background-position: 0 -22px, 0 -16px, 0 -9px, 0 -5px; }
+        to { background-position: 0 -22px, 0 -14px, 0 -6px; }
     }
     @supports (animation-timeline: scroll(self)) {
         @media (prefers-reduced-motion: no-preference) {
@@ -246,7 +262,7 @@ st.markdown(
     .small-copy { color:#8ea5ab; font-size:.78rem; line-height:1.55; }
     @media (max-width:760px) { .hero-title{font-size:1.75rem} .hero{display:block} }
     </style>
-    """,
+    """.replace("STARFIELD_LAYERS", starfield_background()),
     unsafe_allow_html=True,
 )
 

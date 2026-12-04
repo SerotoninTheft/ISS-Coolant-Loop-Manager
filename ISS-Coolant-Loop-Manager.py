@@ -84,71 +84,111 @@ PUMP_CURVES = {
 
 SYSTEM_CHALLENGES = [
     {
-        "title": "Equipment-loop heat pickup",
-        "story": "The water loop must carry 10.8 kW away from station equipment as the return stream cools from 32°C to 24°C. Calculate the required circulation and set the water pump.",
+        "title": "Two-loop balance · water demand",
+        "story": "The ammonia reference circuit is steady. Use its locked pump setting and radiator state change to determine the heat transferred across the interface, then size the water-loop pump for its stated state change.",
         "fluid": "Water",
         "loop": "water",
-        "pressure_kpa": 285,
         "inlet_c": 32.0,
+        "inlet_pressure_kpa": 330,
         "outlet_c": 24.0,
-        "heat_rejected_kw": 10.8,
-        "starting_setting": 82,
+        "outlet_pressure_kpa": 300,
+        "reference": {
+            "fluid": "Ammonia",
+            "loop": "ammonia",
+            "pump_setting": 80,
+            "inlet_c": 30.0,
+            "inlet_pressure_kpa": 1800,
+            "outlet_c": 23.0,
+            "outlet_pressure_kpa": 1770,
+            "component": "radiator",
+        },
+        "starting_setting": 40,
         "flow_tolerance_fraction": 0.03,
         "mission": {
-            "load": 10.8, "target": 10.8,
-            "brief": "Carry the equipment heat pickup across the interloop exchanger.",
-            "water": 82, "ammonia": 80, "radiator": 85, "bypass": 12,
+            "load": 0.0, "target": 0.0,
+            "brief": "Match the water circulation to the duty measured on the locked ammonia loop.",
+            "water": 40, "ammonia": 80, "radiator": 85, "bypass": 12,
         },
     },
     {
-        "title": "Ammonia radiator recovery",
-        "story": "The ammonia radiator must reject 15.5 kW while cooling the stream from 28°C to 15°C. Calculate the required circulation and set the ammonia pump.",
+        "title": "Two-loop balance · radiator demand",
+        "story": "The water reference circuit is steady. Use its locked pump setting and heat-exchanger state change to determine the transferred duty, then size the ammonia radiator flow for its stated state change.",
         "fluid": "Ammonia",
         "loop": "ammonia",
-        "pressure_kpa": 1650,
         "inlet_c": 28.0,
+        "inlet_pressure_kpa": 1690,
         "outlet_c": 15.0,
-        "heat_rejected_kw": 15.5,
-        "starting_setting": 84,
+        "outlet_pressure_kpa": 1650,
+        "reference": {
+            "fluid": "Water",
+            "loop": "water",
+            "pump_setting": 80,
+            "inlet_c": 36.0,
+            "inlet_pressure_kpa": 340,
+            "outlet_c": 28.0,
+            "outlet_pressure_kpa": 310,
+            "component": "internal loop",
+        },
+        "starting_setting": 92,
         "flow_tolerance_fraction": 0.03,
         "mission": {
-            "load": 15.5, "target": 15.5,
-            "brief": "Recover the radiator's required heat-rejection duty.",
-            "water": 82, "ammonia": 84, "radiator": 90, "bypass": 6,
+            "load": 0.0, "target": 0.0,
+            "brief": "Match the radiator flow to the duty measured on the locked water loop.",
+            "water": 80, "ammonia": 92, "radiator": 90, "bypass": 6,
         },
     },
     {
-        "title": "Elevated water-loop load",
-        "story": "A higher equipment load requires 16.2 kW of water-side heat transfer while the return stream cools from 43°C to 30°C. Calculate the required circulation and set the water pump.",
+        "title": "Two-loop balance · elevated load",
+        "story": "The ammonia reference circuit is carrying an elevated load. Establish its heat-transfer rate from the locked pump and radiator states, then calculate the water-pump command needed across the stated water-side states.",
         "fluid": "Water",
         "loop": "water",
-        "pressure_kpa": 460,
         "inlet_c": 43.0,
+        "inlet_pressure_kpa": 480,
         "outlet_c": 30.0,
-        "heat_rejected_kw": 16.2,
-        "starting_setting": 80,
+        "outlet_pressure_kpa": 430,
+        "reference": {
+            "fluid": "Ammonia",
+            "loop": "ammonia",
+            "pump_setting": 88,
+            "inlet_c": 38.0,
+            "inlet_pressure_kpa": 2150,
+            "outlet_c": 29.0,
+            "outlet_pressure_kpa": 2100,
+            "component": "radiator",
+        },
+        "starting_setting": 40,
         "flow_tolerance_fraction": 0.03,
         "mission": {
-            "load": 16.2, "target": 16.2,
-            "brief": "Maintain the higher equipment heat pickup with the radiator and bypass fixed.",
-            "water": 80, "ammonia": 88, "radiator": 95, "bypass": 4,
+            "load": 0.0, "target": 0.0,
+            "brief": "Maintain the elevated duty while the ammonia reference circuit remains fixed.",
+            "water": 40, "ammonia": 88, "radiator": 95, "bypass": 4,
         },
     },
     {
-        "title": "High-pressure ammonia return",
-        "story": "At the stated loop pressure, the ammonia stream must reject 14.8 kW while cooling from 38°C to 24°C. Calculate the required circulation and set the ammonia pump.",
+        "title": "Two-loop balance · high-pressure return",
+        "story": "The water reference circuit is steady at higher pressure. Find its heat-transfer rate from the locked command and state change, then size the ammonia pump using the radiator inlet and outlet states.",
         "fluid": "Ammonia",
         "loop": "ammonia",
-        "pressure_kpa": 2200,
         "inlet_c": 38.0,
+        "inlet_pressure_kpa": 2250,
         "outlet_c": 24.0,
-        "heat_rejected_kw": 14.8,
-        "starting_setting": 88,
+        "outlet_pressure_kpa": 2180,
+        "reference": {
+            "fluid": "Water",
+            "loop": "water",
+            "pump_setting": 84,
+            "inlet_c": 40.0,
+            "inlet_pressure_kpa": 2270,
+            "outlet_c": 32.0,
+            "outlet_pressure_kpa": 2200,
+            "component": "internal loop",
+        },
+        "starting_setting": 95,
         "flow_tolerance_fraction": 0.03,
         "mission": {
-            "load": 14.8, "target": 14.8,
-            "brief": "Hold the ammonia radiator to its required duty at the higher pressure.",
-            "water": 84, "ammonia": 88, "radiator": 90, "bypass": 8,
+            "load": 0.0, "target": 0.0,
+            "brief": "Hold the ammonia radiator duty against the fixed higher-pressure water reference.",
+            "water": 84, "ammonia": 95, "radiator": 90, "bypass": 8,
         },
     },
 ]
@@ -231,11 +271,15 @@ def simulate(load, target, water_pump, ammonia_pump, radiator, bypass, challenge
         loop = challenge["loop"]
         flow = water_flow if loop == "water" else ammonia_flow
         inlet_enthalpy, _ = interpolate_enthalpy(
-            challenge["fluid"], challenge["inlet_c"], challenge["pressure_kpa"]
+            challenge["fluid"],
+            challenge["inlet_c"],
+            challenge["inlet_pressure_kpa"],
         )
         outlet_enthalpy = inlet_enthalpy - transfer / flow
         outlet_temp, _ = interpolate_temperature(
-            challenge["fluid"], outlet_enthalpy, challenge["pressure_kpa"]
+            challenge["fluid"],
+            outlet_enthalpy,
+            challenge["outlet_pressure_kpa"],
         )
         if loop == "water":
             return_temp = challenge["inlet_c"]
@@ -258,6 +302,33 @@ def simulate(load, target, water_pump, ammonia_pump, radiator, bypass, challenge
         ("Radiator inlet", ammonia_warm + 1.2, ammonia_base_pressure - 65, "ammonia"),
         ("Radiator outlet", ammonia_cold, ammonia_base_pressure - 110, "ammonia"),
     ]
+
+    if challenge:
+        def set_state(stations, index, temperature, pressure):
+            name, _, _, fluid = stations[index]
+            stations[index] = (name, temperature, pressure, fluid)
+
+        def set_state_pair(stations, state, outlet_temperature=None):
+            inlet_index = 0 if state["loop"] == "water" else 2
+            outlet_index = 3
+            set_state(
+                stations,
+                inlet_index,
+                state["inlet_c"],
+                state["inlet_pressure_kpa"],
+            )
+            set_state(
+                stations,
+                outlet_index,
+                state["outlet_c"] if outlet_temperature is None else outlet_temperature,
+                state["outlet_pressure_kpa"],
+            )
+
+        target_stations = water_stations if challenge["loop"] == "water" else ammonia_stations
+        reference = challenge["reference"]
+        reference_stations = water_stations if reference["loop"] == "water" else ammonia_stations
+        set_state_pair(target_stations, challenge, outlet_temp)
+        set_state_pair(reference_stations, reference)
 
     def station_rows(stations, fluid):
         rows = []
@@ -343,15 +414,89 @@ def interpolate_temperature(fluid, enthalpy, pressure_kpa=None):
     return rows[-1][0], (*rows[-1], *rows[-1], 0.0)
 
 
+def challenge_calculation_answers(challenge):
+    """Return expected intermediate results for the two-loop SFEE worksheet."""
+    reference = challenge["reference"]
+    reference_curve = PUMP_CURVES[reference["loop"]]
+    reference_flow = (
+        reference_curve["intercept"]
+        + reference_curve["slope"] * reference["pump_setting"]
+    )
+    reference_inlet_h, _ = interpolate_enthalpy(
+        reference["fluid"],
+        reference["inlet_c"],
+        reference["inlet_pressure_kpa"],
+    )
+    reference_outlet_h, _ = interpolate_enthalpy(
+        reference["fluid"],
+        reference["outlet_c"],
+        reference["outlet_pressure_kpa"],
+    )
+    reference_delta_h = reference_inlet_h - reference_outlet_h
+    heat_duty = reference_flow * reference_delta_h
+
+    target_inlet_h, _ = interpolate_enthalpy(
+        challenge["fluid"],
+        challenge["inlet_c"],
+        challenge["inlet_pressure_kpa"],
+    )
+    target_outlet_h, _ = interpolate_enthalpy(
+        challenge["fluid"],
+        challenge["outlet_c"],
+        challenge["outlet_pressure_kpa"],
+    )
+    target_delta_h = target_inlet_h - target_outlet_h
+    if reference_delta_h <= 0 or target_delta_h <= 0:
+        raise ValueError("Challenge states must describe cooling on both loop sides.")
+    target_flow = heat_duty / target_delta_h
+    target_curve = PUMP_CURVES[challenge["loop"]]
+    target_command = (target_flow - target_curve["intercept"]) / target_curve["slope"]
+
+    return [
+        {"reference_flow": reference_flow},
+        {
+            "reference_inlet_h": reference_inlet_h,
+            "reference_outlet_h": reference_outlet_h,
+            "reference_delta_h": reference_delta_h,
+        },
+        {"heat_duty": heat_duty},
+        {
+            "target_inlet_h": target_inlet_h,
+            "target_outlet_h": target_outlet_h,
+            "target_delta_h": target_delta_h,
+        },
+        {"target_flow": target_flow, "target_command": target_command},
+    ]
+
+
+def challenge_heat_duty(challenge):
+    return challenge_calculation_answers(challenge)[2]["heat_duty"]
+
+
 def challenge_required_flow(challenge):
-    inlet_enthalpy, _ = interpolate_enthalpy(
-        challenge["fluid"], challenge["inlet_c"], challenge["pressure_kpa"]
+    return challenge_calculation_answers(challenge)[4]["target_flow"]
+
+
+CHALLENGE_STEP_TOLERANCES = {
+    "reference_flow": 0.0015,
+    "reference_inlet_h": 0.15,
+    "reference_outlet_h": 0.15,
+    "reference_delta_h": 0.2,
+    "heat_duty": 0.05,
+    "target_inlet_h": 0.15,
+    "target_outlet_h": 0.15,
+    "target_delta_h": 0.2,
+    "target_flow": 0.002,
+    "target_command": 0.6,
+}
+
+
+def challenge_step_matches(challenge, step, submitted_values):
+    expected = challenge_calculation_answers(challenge)[step - 1]
+    return all(
+        abs(submitted_values[key] - value) <= CHALLENGE_STEP_TOLERANCES[key]
+        for key, value in expected.items()
     )
-    outlet_enthalpy, _ = interpolate_enthalpy(
-        challenge["fluid"], challenge["outlet_c"], challenge["pressure_kpa"]
-    )
-    enthalpy_drop = inlet_enthalpy - outlet_enthalpy
-    return challenge["heat_rejected_kw"] / enthalpy_drop
 
 
 def challenge_conditions_met(challenge, result):
@@ -375,6 +520,15 @@ def required_pump_setting(challenge):
 
 def validate_challenge_feasibility():
     for challenge in SYSTEM_CHALLENGES:
+        reference = challenge["reference"]
+        if challenge["mission"][reference["loop"]] != reference["pump_setting"]:
+            raise ValueError(
+                f'{challenge["title"]} reference pump setting does not match its locked mission control.'
+            )
+        duty = challenge_heat_duty(challenge)
+        challenge["mission"]["load"] = duty
+        challenge["mission"]["target"] = duty
+
         target_setting = required_pump_setting(challenge)
         if not PUMP_SETTING_MIN <= target_setting <= PUMP_SETTING_MAX:
             raise ValueError(
@@ -420,6 +574,10 @@ def start_system_challenge():
     st.session_state.challenge_popup_open = True
     st.session_state.challenge_current_setting = challenge["starting_setting"]
     st.session_state.challenge_feedback = None
+    st.session_state.challenge_work_step = 1
+    st.session_state.challenge_work_feedback = None
+    st.session_state.challenge_work_answers = {}
+    st.session_state.challenge_work_complete = False
 
 
 def advance_system_challenge():
@@ -428,12 +586,17 @@ def advance_system_challenge():
     if position >= len(order):
         order = shuffled_challenge_order()
         position = 0
+        st.session_state.challenge_round += 1
     challenge = SYSTEM_CHALLENGES[order[position]]
     st.session_state.challenge_order = order
     st.session_state.challenge_position = position
     st.session_state.challenge_popup_open = True
     st.session_state.challenge_current_setting = challenge["starting_setting"]
     st.session_state.challenge_feedback = None
+    st.session_state.challenge_work_step = 1
+    st.session_state.challenge_work_feedback = None
+    st.session_state.challenge_work_answers = {}
+    st.session_state.challenge_work_complete = False
 
 
 def dismiss_system_challenge_popup():
@@ -456,73 +619,179 @@ def show_system_challenge(challenge, result):
     loop = challenge["loop"]
     curve = PUMP_CURVES[loop]
     actual_flow = result[f"{loop}_flow"]
-    outlet_station = result["water_stations"][-1] if loop == "water" else result["ammonia_stations"][-1]
+    outlet_station = (
+        result["water_stations"][-1]
+        if loop == "water"
+        else result["ammonia_stations"][-1]
+    )
     outlet_temp = outlet_station["Temperature (°C)"]
 
     st.progress((position + 1) / count, text=f"INCIDENT {position + 1} OF {count} · {st.session_state.challenge_solved} solved")
     st.markdown(f"### {challenge['title']}")
     st.markdown(challenge["story"])
 
-    given = st.columns(4)
-    given[0].metric("Working fluid", challenge["fluid"])
-    given[1].metric("Loop pressure", f'{challenge["pressure_kpa"]} kPa')
-    given[2].metric("Inlet state", f'{challenge["inlet_c"]:.1f} °C')
-    given[3].metric("Target outlet", f'{challenge["outlet_c"]:.1f} °C')
-    st.metric("Heat rejected", f'{challenge["heat_rejected_kw"]:.1f} kW')
-    st.markdown(
-        f'**Pump calibration:** {curve["label"]} flow = '
-        f'{curve["intercept"]:.3f} + {curve["slope"]:.4f} × command (%) kg/s.'
-    )
-    minimum_flow = curve["intercept"] + curve["slope"] * PUMP_SETTING_MIN
-    maximum_flow = curve["intercept"] + curve["slope"] * PUMP_SETTING_MAX
-    st.caption(
-        f"Slider range {PUMP_SETTING_MIN}–{PUMP_SETTING_MAX}% corresponds to "
-        f"{minimum_flow:.3f}–{maximum_flow:.3f} kg/s. Use the steady-flow energy balance "
-        "and property data at the stated pressure to determine the pump command. "
-        "Accepted flow tolerance: 3%; all other mission controls are locked."
-    )
+    reference = challenge["reference"]
 
-    setting = st.slider(
-        f'{curve["label"]} command',
-        min_value=PUMP_SETTING_MIN,
-        max_value=PUMP_SETTING_MAX,
-        step=1,
-        key=slider_key,
-        disabled=st.session_state.challenge_feedback == "correct",
-    )
-    if setting != st.session_state.challenge_current_setting:
-        st.session_state.challenge_current_setting = setting
-        st.session_state.challenge_feedback = None
-        st.rerun(scope="app")
+    def show_state_data(title, state):
+        st.markdown(f"#### {title} · {state['loop'].upper()} / {state['fluid']}")
+        inlet, outlet = st.columns(2)
+        inlet.metric(
+            "Inlet",
+            f'{state["inlet_c"]:.1f} °C · {state["inlet_pressure_kpa"]} kPa',
+        )
+        outlet.metric(
+            "Outlet",
+            f'{state["outlet_c"]:.1f} °C · {state["outlet_pressure_kpa"]} kPa',
+        )
 
-    live = st.columns(3)
-    live[0].metric("Command", f"{setting}%")
-    live[1].metric("Live loop flow", f"{actual_flow:.3f} kg/s")
-    live[2].metric("Heat transferred", f'{result["transfer"]:.1f} kW')
-    st.caption(f"Live outlet temperature: {outlet_temp:.1f} °C · the command deck and station telemetry update with this control.")
+    show_state_data("Locked reference states", reference)
+    show_state_data("Loop to size", challenge)
 
-    if st.session_state.challenge_feedback == "correct":
-        st.success(f"Mission solved. {st.session_state.challenge_solved} incident(s) solved · streak {st.session_state.challenge_streak}.")
-        if st.button(
-            "Next incident",
-            type="primary",
-            use_container_width=True,
-            on_click=advance_system_challenge,
-        ):
-            st.rerun(scope="app")
-    else:
-        if st.session_state.challenge_feedback == "incorrect":
-            st.warning("Not yet. Use the live loop flow and station temperatures to refine your calculated setting.")
-        if st.button("Check setting", type="primary", use_container_width=True):
+    steps = [
+        (
+            "Reference circulation",
+            [("reference_flow", "Reference-loop flow (kg/s)", "%.4f", 0.001)],
+        ),
+        (
+            "Reference-side enthalpy change",
+            [
+                ("reference_inlet_h", "Reference inlet enthalpy (kJ/kg)", "%.2f", 0.1),
+                ("reference_outlet_h", "Reference outlet enthalpy (kJ/kg)", "%.2f", 0.1),
+                ("reference_delta_h", "Reference enthalpy change (kJ/kg)", "%.2f", 0.1),
+            ],
+        ),
+        (
+            "Heat-transfer rate",
+            [("heat_duty", "Transferred heat rate (kW)", "%.2f", 0.1)],
+        ),
+        (
+            "Target-side enthalpy change",
+            [
+                ("target_inlet_h", "Target-loop inlet enthalpy (kJ/kg)", "%.2f", 0.1),
+                ("target_outlet_h", "Target-loop outlet enthalpy (kJ/kg)", "%.2f", 0.1),
+                ("target_delta_h", "Target-loop enthalpy change (kJ/kg)", "%.2f", 0.1),
+            ],
+        ),
+        (
+            "Required circulation and pump command",
+            [
+                ("target_flow", "Required target-loop flow (kg/s)", "%.4f", 0.001),
+                ("target_command", "Calculated pump command (%)", "%.1f", 0.1),
+            ],
+        ),
+    ]
+    step = st.session_state.challenge_work_step
+    if step <= len(steps):
+        step_title, fields = steps[step - 1]
+        st.markdown(f"### Calculation {step} of {len(steps)} · {step_title}")
+        st.caption(
+            "Use the property tables and pressure adjustment in Learn the Loops. "
+            "The reference pump is locked; the target pump stays locked until all "
+            "five calculation steps are verified."
+        )
+        form_key = f"challenge_work_{st.session_state.challenge_round}_{position}_{step}"
+        with st.form(form_key):
+            submitted_values = {}
+            for key, label, number_format, increment in fields:
+                submitted_values[key] = st.number_input(
+                    label,
+                    value=0.0,
+                    step=increment,
+                    format=number_format,
+                    key=f"{form_key}_{key}",
+                )
+            verify = st.form_submit_button(
+                "Verify calculation step",
+                type="primary",
+                use_container_width=True,
+            )
+        if verify:
             st.session_state.challenge_attempts += 1
-            if challenge_conditions_met(challenge, result):
-                st.session_state.challenge_feedback = "correct"
-                st.session_state.challenge_solved += 1
-                st.session_state.challenge_streak += 1
+            if challenge_step_matches(challenge, step, submitted_values):
+                answers = st.session_state.challenge_work_answers.copy()
+                answers.update(submitted_values)
+                st.session_state.challenge_work_answers = answers
+                st.session_state.challenge_work_step += 1
+                st.session_state.challenge_work_feedback = "correct"
+                if step == len(steps):
+                    st.session_state.challenge_work_complete = True
             else:
-                st.session_state.challenge_feedback = "incorrect"
-                st.session_state.challenge_streak = 0
+                st.session_state.challenge_work_feedback = "incorrect"
             st.rerun(scope="app")
+
+    if st.session_state.challenge_work_answers:
+        with st.expander("Verified work so far"):
+            answers = st.session_state.challenge_work_answers
+            for title, fields in steps:
+                verified_values = [
+                    f"{label}: {answers[key]:.3f}"
+                    for key, label, _, _ in fields
+                    if key in answers
+                ]
+                if verified_values:
+                    st.markdown(f"**{title}** · {' · '.join(verified_values)}")
+
+    if st.session_state.challenge_work_feedback == "correct":
+        st.success("Calculation verified. Continue to the next step.")
+    elif st.session_state.challenge_work_feedback == "incorrect":
+        st.warning("That step does not balance yet. Recheck the state properties and units.")
+
+    if st.session_state.challenge_work_complete:
+        st.markdown("### Apply the calculated command")
+        minimum_flow = curve["intercept"] + curve["slope"] * PUMP_SETTING_MIN
+        maximum_flow = curve["intercept"] + curve["slope"] * PUMP_SETTING_MAX
+        st.caption(
+            f"{curve['label']} calibration: flow = {curve['intercept']:.3f} + "
+            f"{curve['slope']:.4f} × command (%) kg/s. Slider range "
+            f"{PUMP_SETTING_MIN}–{PUMP_SETTING_MAX}% = {minimum_flow:.3f}–"
+            f"{maximum_flow:.3f} kg/s. Accepted flow tolerance: 3%."
+        )
+        setting = st.slider(
+            f'{curve["label"]} command',
+            min_value=PUMP_SETTING_MIN,
+            max_value=PUMP_SETTING_MAX,
+            step=1,
+            key=slider_key,
+            disabled=st.session_state.challenge_feedback == "correct",
+        )
+        if setting != st.session_state.challenge_current_setting:
+            st.session_state.challenge_current_setting = setting
+            st.session_state.challenge_feedback = None
+            st.rerun(scope="app")
+
+        live = st.columns(3)
+        live[0].metric("Command", f"{setting}%")
+        live[1].metric("Live loop flow", f"{actual_flow:.3f} kg/s")
+        live[2].metric("Live outlet temperature", f"{outlet_temp:.1f} °C")
+
+        if st.session_state.challenge_feedback == "correct":
+            st.success(
+                f"Mission solved. {st.session_state.challenge_solved} incident(s) "
+                f"solved · streak {st.session_state.challenge_streak}."
+            )
+            if st.button(
+                "Next incident",
+                type="primary",
+                use_container_width=True,
+                on_click=advance_system_challenge,
+            ):
+                st.rerun(scope="app")
+        else:
+            if st.session_state.challenge_feedback == "incorrect":
+                st.warning(
+                    "The live flow and outlet state are not within the required "
+                    "tolerance. Recheck the calculated command."
+                )
+            if st.button("Check setting", type="primary", use_container_width=True):
+                st.session_state.challenge_attempts += 1
+                if challenge_conditions_met(challenge, result):
+                    st.session_state.challenge_feedback = "correct"
+                    st.session_state.challenge_solved += 1
+                    st.session_state.challenge_streak += 1
+                else:
+                    st.session_state.challenge_feedback = "incorrect"
+                    st.session_state.challenge_streak = 0
+                st.rerun(scope="app")
 
     if st.button("Exit challenge", use_container_width=True):
         st.session_state.challenge_active = False
@@ -567,116 +836,6 @@ def render_loop_svg(result):
     return "".join(svg)
 
 
-def render_station_overlay_svg(result):
-    """Draw a simplified ISS planform with readable, hardware-aligned loop nodes."""
-    water = result["water_stations"]
-    ammonia = result["ammonia_stations"]
-
-    def module(x, y, width, label, subtitle=""):
-        subtitle_text = (
-            f'<text x="{x + width / 2}" y="{y + 41}" text-anchor="middle" fill="#92a9ae" font-size="9.5" font-family="DM Sans,sans-serif">{subtitle}</text>'
-            if subtitle
-            else ""
-        )
-        return (
-            f'<g><rect x="{x}" y="{y}" width="{width}" height="54" rx="12" fill="url(#moduleFill)" stroke="#66828a" stroke-width="1.2"/>'
-            f'<text x="{x + width / 2}" y="{y + 19}" text-anchor="middle" fill="#e1edef" font-size="11" font-weight="700" font-family="DM Mono,monospace">{label}</text>'
-            f'{subtitle_text}</g>'
-        )
-
-    def solar_wing(x, label):
-        return (
-            f'<g><rect x="{x}" y="82" width="48" height="100" rx="4" fill="url(#solarCells)" stroke="#34718d"/>'
-            f'<rect x="{x}" y="284" width="48" height="100" rx="4" fill="url(#solarCells)" stroke="#34718d"/>'
-            f'<path d="M{x + 24} 182V235 M{x + 24} 260V284" stroke="#4b8aa3" stroke-opacity=".7"/>'
-            f'<text x="{x + 24}" y="70" text-anchor="middle" fill="#7397a4" font-size="9" font-family="DM Mono,monospace">{label}</text></g>'
-        )
-
-    def radiator(x, label):
-        return (
-            f'<g><rect x="{x}" y="155" width="120" height="42" rx="5" fill="url(#radiatorFill)" stroke="#5c9db1"/>'
-            f'<path d="M{x + 40} 160V192 M{x + 80} 160V192 M{x + 7} 176H{x + 113}" stroke="#79c9dc" stroke-opacity=".62"/>'
-            f'<text x="{x + 60}" y="146" text-anchor="middle" fill="#9bc5ce" font-size="9" font-family="DM Mono,monospace">{label}</text></g>'
-        )
-
-    def sensor(x, y, node_id, color):
-        return (
-            f'<g><circle cx="{x}" cy="{y}" r="11" fill="#0b1720" stroke="{color}" stroke-width="2.5"/>'
-            f'<text x="{x}" y="{y + 4}" text-anchor="middle" fill="#f3fbfc" font-size="8.5" font-weight="700" font-family="DM Mono,monospace">{node_id}</text></g>'
-        )
-
-    def telemetry_card(x, y, node_id, label, station, color):
-        return (
-            f'<g><rect x="{x}" y="{y}" width="255" height="48" rx="8" fill="#0c1a21" stroke="{color}" stroke-opacity=".55"/>'
-            f'<circle cx="{x + 17}" cy="{y + 17}" r="10" fill="#0b1720" stroke="{color}" stroke-width="1.8"/>'
-            f'<text x="{x + 17}" y="{y + 20}" text-anchor="middle" fill="#f3fbfc" font-size="7.5" font-weight="700" font-family="DM Mono,monospace">{node_id}</text>'
-            f'<text x="{x + 34}" y="{y + 18}" fill="#b9cdd1" font-size="9.5" font-weight="700" font-family="DM Mono,monospace">{label}</text>'
-            f'<text x="{x + 34}" y="{y + 36}" fill="#eef6f7" font-size="10.5" font-family="DM Mono,monospace">{station["Temperature (°C)"]:.1f}°C · {station["Pressure (kPa)"]} kPa</text></g>'
-        )
-
-    svg = [
-        '<svg viewBox="0 0 1100 690" role="img" aria-label="Simplified ISS thermal-control map with one representative crew-cabins module and clearly identified water and ammonia loop sensors">',
-        '<defs>',
-        '<linearGradient id="moduleFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#324b55"/><stop offset="1" stop-color="#1a2e37"/></linearGradient>',
-        '<linearGradient id="radiatorFill" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#183849"/><stop offset="1" stop-color="#0e2634"/></linearGradient>',
-        '<pattern id="solarCells" width="12" height="12" patternUnits="userSpaceOnUse"><rect width="12" height="12" fill="#102638"/><path d="M12 0H0V12" fill="none" stroke="#34718d" stroke-width=".8"/></pattern>',
-        '<marker id="overlayArrowWater" markerWidth="8" markerHeight="8" refX="5" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#68e0c1"/></marker>',
-        '<marker id="overlayArrowAmmonia" markerWidth="8" markerHeight="8" refX="5" refY="3" orient="auto"><path d="M0,0 L0,6 L6,3 z" fill="#6bb7ff"/></marker>',
-        '</defs>',
-        '<rect x="1" y="1" width="1098" height="688" rx="16" fill="#0b161d" stroke="#233a43"/>',
-        '<text x="24" y="30" fill="#68e0c1" font-size="11" letter-spacing="1.6" font-family="DM Mono,monospace">ISS · THERMAL HARDWARE MAP</text>',
-        '<text x="1076" y="30" text-anchor="end" fill="#78939b" font-size="10" font-family="DM Mono,monospace">PORT ←   ·   → STARBOARD</text>',
-        solar_wing(170, "PORT ARRAYS"),
-        solar_wing(880, "STARBOARD ARRAYS"),
-        '<rect x="195" y="235" width="710" height="24" rx="6" fill="#263d47" stroke="#526a73"/>',
-        '<path d="M210 247H890 M300 236V258 M400 236V258 M500 236V258 M600 236V258 M700 236V258 M800 236V258" stroke="#789097" stroke-opacity=".55"/>',
-        '<text x="550" y="278" text-anchor="middle" fill="#829aa0" font-size="9.5" font-family="DM Mono,monospace">INTEGRATED TRUSS · P1 — S0 — S1</text>',
-        radiator(355, "PORT RADIATORS · P1 / LOOP A"),
-        radiator(625, "STARBOARD RADIATORS · S1 / LOOP B"),
-        '<path d="M550 259V320 M490 374C465 390 445 400 425 412 M640 374C665 390 685 400 700 412 M380 435V462 M737 435C755 450 770 462 790 470" fill="none" stroke="#718a91" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>',
-        '<path d="M310 485 C385 460 440 415 535 375 C625 372 708 423 815 485 C698 532 434 535 310 485" fill="none" stroke="#68e0c1" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-mid="url(#overlayArrowWater)"/>',
-        '<path d="M815 485 C765 410 680 320 560 274 C505 252 450 220 415 184 C336 258 348 379 445 451 C540 523 710 535 815 485" fill="none" stroke="#6bb7ff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" marker-mid="url(#overlayArrowAmmonia)"/>',
-        '<text x="550" y="294" text-anchor="middle" fill="#a9c0c5" font-size="9.5" font-family="DM Mono,monospace">S0 · EATCS PUMP MODULES</text>',
-        '<rect x="520" y="302" width="60" height="23" rx="5" fill="#112735" stroke="#6bb7ff" stroke-opacity=".8"/>',
-        '<text x="550" y="318" text-anchor="middle" fill="#c6e0f6" font-size="9" font-family="DM Mono,monospace">PUMP</text>',
-        module(475, 320, 150, "U.S. LAB · DESTINY"),
-        module(380, 412, 90, "NODE 1", "Unity"),
-        module(655, 412, 90, "NODE 2", "Harmony"),
-        module(235, 462, 145, "CREW CABINS"),
-        module(760, 462, 155, "COLUMBUS"),
-        '<path d="M805 500H810 M858 500H861" stroke="#6bb7ff" stroke-width="1.5"/>',
-        '<rect x="810" y="490" width="48" height="20" rx="3" fill="#102a36" stroke="#6bb7ff" stroke-opacity=".85"/>',
-        '<text x="834" y="504" text-anchor="middle" fill="#c6e0f6" font-size="8" font-family="DM Mono,monospace">IFHX</text>',
-        '<text x="24" y="538" fill="#a9c0c5" font-size="9.5" font-family="DM Sans,sans-serif">Colored lines show the simplified circulation paths. Matching node IDs link the map to the live readings below.</text>',
-        '<text x="24" y="554" fill="#68e0c1" font-size="9.5" font-weight="700" font-family="DM Mono,monospace">IATCS · WATER</text>',
-        '<text x="24" y="617" fill="#6bb7ff" font-size="9.5" font-weight="700" font-family="DM Mono,monospace">EATCS · AMMONIA (P1 / LOOP A REPRESENTATIVE)</text>',
-    ]
-
-    svg.extend(
-        [
-            sensor(284, 500, "W1", "#68e0c1"),
-            sensor(585, 361, "W2", "#68e0c1"),
-            sensor(794, 500, "W3", "#68e0c1"),
-            sensor(350, 500, "W4", "#68e0c1"),
-            sensor(872, 500, "A1", "#6bb7ff"),
-            sensor(550, 313, "A2", "#6bb7ff"),
-            sensor(405, 176, "A3", "#6bb7ff"),
-            sensor(435, 176, "A4", "#6bb7ff"),
-            telemetry_card(24, 560, "W1", "LOAD RETURN", water[0], "#68e0c1"),
-            telemetry_card(291, 560, "W2", "WATER PUMP", water[1], "#68e0c1"),
-            telemetry_card(558, 560, "W3", "IFHX · WATER SIDE", water[2], "#68e0c1"),
-            telemetry_card(825, 560, "W4", "LOAD SUPPLY", water[3], "#68e0c1"),
-            telemetry_card(24, 623, "A1", "IFHX · AMMONIA SIDE", ammonia[0], "#6bb7ff"),
-            telemetry_card(291, 623, "A2", "S0 PUMP DISCHARGE", ammonia[1], "#6bb7ff"),
-            telemetry_card(558, 623, "A3", "P1 RADIATOR INLET", ammonia[2], "#6bb7ff"),
-            telemetry_card(825, 623, "A4", "P1 RADIATOR OUTLET", ammonia[3], "#6bb7ff"),
-            '<text x="1076" y="538" text-anchor="end" fill="#718a91" font-size="8.5" font-family="DM Sans,sans-serif">Not to scale · one representative crew-cabins module</text>',
-            "</svg>",
-        ]
-    )
-    return "".join(svg)
-
-
 for key, value in {
     "best_score": 0,
     "runs": 0,
@@ -686,6 +845,10 @@ for key, value in {
     "challenge_solved": 0,
     "challenge_attempts": 0,
     "challenge_streak": 0,
+    "challenge_work_step": 1,
+    "challenge_work_feedback": None,
+    "challenge_work_answers": {},
+    "challenge_work_complete": False,
 }.items():
     if key not in st.session_state:
         st.session_state[key] = value
@@ -718,11 +881,11 @@ with st.sidebar:
 
         st.markdown("## Fault challenge")
         st.markdown(
-            '<div class="small-copy">Mission controls are locked. Use the single pump setting in the incident popup; the command deck reflects it live.</div>',
+            '<div class="small-copy">Mission controls are locked. Complete the five SFEE steps in the incident popup, then use its single unlocked pump command; the deck reflects changes live.</div>',
             unsafe_allow_html=True,
         )
         st.markdown(f"**{active_challenge['title']}**")
-        st.caption(f"Heat load and target: {scenario['load']:.1f} kW")
+        st.caption("Incident heat load is derived from the locked reference-loop states.")
         st.markdown("#### Locked controls")
         control_labels = {
             "water": "Water-loop pump",
@@ -734,7 +897,12 @@ with st.sidebar:
             if key != active_challenge["loop"]:
                 st.markdown(f"`{control_labels[key]}` · {controls[key]}%")
         unlocked_label = PUMP_CURVES[active_challenge["loop"]]["label"]
-        st.markdown(f"#### Unlocked · {unlocked_label}")
+        setting_state = (
+            "Unlocked"
+            if st.session_state.challenge_work_complete
+            else "Locked until SFEE steps are verified"
+        )
+        st.markdown(f"#### {setting_state} · {unlocked_label}")
         st.markdown(f"Current command: **{controls[active_challenge['loop']]}%**")
     else:
         st.markdown("## Configure the loop")
@@ -784,12 +952,15 @@ st.markdown(
 )
 
 if challenge_active:
-    challenge_met = challenge_conditions_met(active_challenge, result)
+    challenge_met = (
+        st.session_state.challenge_work_complete
+        and challenge_conditions_met(active_challenge, result)
+    )
     status_class = "status-good" if challenge_met else "status-warn"
     status_text = (
         "SFEE SETPOINT MATCH · The live flow, heat transfer, and outlet state meet the incident requirements."
         if challenge_met
-        else "FAULT ACTIVE · Adjust the single unlocked pump to meet the calculated flow and outlet-temperature requirement."
+        else "FAULT ACTIVE · Complete the five SFEE calculation steps, then adjust the unlocked pump to meet the outlet-state requirement."
     )
 else:
     status_class = "status-good" if result["margin"] >= 0 else "status-warn" if result["margin"] >= -2 else "status-bad"
@@ -828,13 +999,20 @@ with tab_ops:
             on_click=start_system_challenge,
             type="primary",
         )
-    top = st.columns(4)
-    metrics = [
-        ("Heat transferred", f'{result["transfer"]:.1f} kW', f'target {scenario["target"]:.1f} kW'),
-        ("Thermal margin", f'{result["margin"]:+.1f} kW', "transfer minus target"),
-        ("Mission score", f'{result["score"]} / 100', f'personal best {st.session_state.best_score}'),
-        ("Circulation", f'{result["water_flow"]:.2f} / {result["ammonia_flow"]:.2f}', "water / ammonia · kg/s"),
-    ]
+    if challenge_active:
+        metrics = [
+            ("Challenge score", f'{st.session_state.challenge_solved} solved', f'{st.session_state.challenge_attempts} calculation/check attempts'),
+            ("Streak", str(st.session_state.challenge_streak), "consecutive incidents solved"),
+            ("Circulation", f'{result["water_flow"]:.2f} / {result["ammonia_flow"]:.2f}', "water / ammonia · kg/s"),
+        ]
+    else:
+        metrics = [
+            ("Heat transferred", f'{result["transfer"]:.1f} kW', f'target {scenario["target"]:.1f} kW'),
+            ("Thermal margin", f'{result["margin"]:+.1f} kW', "transfer minus target"),
+            ("Mission score", f'{result["score"]} / 100', f'personal best {st.session_state.best_score}'),
+            ("Circulation", f'{result["water_flow"]:.2f} / {result["ammonia_flow"]:.2f}', "water / ammonia · kg/s"),
+        ]
+    top = st.columns(len(metrics))
     for col, (label, value, detail) in zip(top, metrics):
         col.markdown(
             f'<div class="metric-card"><div class="metric-label">{label}</div><div class="metric-value">{value}</div><div class="metric-detail">{detail}</div></div>',
@@ -854,26 +1032,6 @@ with tab_ops:
         </div>
         """,
         unsafe_allow_html=True,
-    )
-
-    st.markdown("")
-    st.markdown(
-        f"""
-        <div class="panel">
-          <div class="panel-head">
-            <div><div class="panel-title">ISS top-down · hardware and sensor locations</div><div class="panel-note">Module cluster, central truss, and representative IATCS / EATCS routing · live T/P at each numbered node</div></div>
-            <div class="signal"><span class="dot"></span>STATION VIEW</div>
-          </div>
-          {render_station_overlay_svg(result)}
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-    st.caption(
-        "Layout follows NASA's [ISS assembly drawing](https://www.nasa.gov/reference/international-space-station/). "
-        "Loop placement is informed by NASA's [EATCS radiator investigation](https://ntrs.nasa.gov/citations/20220003097) "
-        "and [Columbus interface heat-exchanger case study](https://ntrs.nasa.gov/citations/20205003848). "
-        "IFHX means interface heat exchanger."
     )
 
     st.markdown("")
@@ -967,7 +1125,7 @@ with tab_learn:
         [EATCS Port/Starboard ammonia loops described as single-phase and mechanically pumped](https://ntrs.nasa.gov/citations/20220003097)
         """
     )
-    st.info("This is a conceptual classroom model, not a validated thermodynamic solver or ISS diagram. Real systems require property tables, phase/state constraints, component maps, and mission-specific limits.")
+    st.info("This is a conceptual classroom model, not a validated thermodynamic solver or flight-system representation. Real systems require property tables, phase/state constraints, component maps, and mission-specific limits.")
 
 with tab_log:
     st.markdown("### Flight director's log")

@@ -311,16 +311,14 @@ def simulate(load, target, water_pump, ammonia_pump, radiator, bypass, challenge
     water_base_pressure = 260 + water_pump * 1.15
     ammonia_base_pressure = 1550 + ammonia_pump * 4.0
     water_stations = [
-        ("IATCS load return", return_temp, water_base_pressure - 24),
-        ("IATCS pump discharge", return_temp + 0.5, water_base_pressure),
-        ("Heat exchanger · water side", supply_temp + 2.0, water_base_pressure - 31),
-        ("IATCS load supply", supply_temp, water_base_pressure - 38),
+        ("IATCS load → Water pump (load return)", return_temp, water_base_pressure - 24),
+        ("Water pump → Heat exchanger (pump discharge)", return_temp + 0.5, water_base_pressure),
+        ("Heat exchanger → IATCS load (load supply)", supply_temp, water_base_pressure - 38),
     ]
     ammonia_stations = [
-        ("Heat exchanger · ammonia side", ammonia_warm, ammonia_base_pressure - 22),
-        ("EATCS pump discharge", ammonia_warm + 0.4, ammonia_base_pressure),
-        ("Radiator inlet", ammonia_warm + 1.2, ammonia_base_pressure - 65),
-        ("Radiator outlet", ammonia_cold, ammonia_base_pressure - 110),
+        ("Heat exchanger → Ammonia pump", ammonia_warm, ammonia_base_pressure - 22),
+        ("Ammonia pump → Radiator (radiator inlet)", ammonia_warm + 1.2, ammonia_base_pressure - 65),
+        ("Radiator → Heat exchanger (radiator outlet)", ammonia_cold, ammonia_base_pressure - 110),
     ]
 
     if challenge:
@@ -329,8 +327,8 @@ def simulate(load, target, water_pump, ammonia_pump, radiator, bypass, challenge
             stations[index] = (name, temperature, pressure)
 
         def set_state_pair(stations, state, outlet_temperature=None):
-            inlet_index = 0 if state["loop"] == "water" else 2
-            outlet_index = 3
+            inlet_index = 0 if state["loop"] == "water" else 1
+            outlet_index = -1
             set_state(
                 stations,
                 inlet_index,
@@ -363,7 +361,7 @@ def simulate(load, target, water_pump, ammonia_pump, radiator, bypass, challenge
             )
             rows.append(
                 {
-                    "Station": name,
+                    "Connection": name,
                     "Pressure (kPa)": round(pressure),
                     "Temperature (°C)": round(temp, 1),
                     "Density (kg/m³)": round(density, 1),
@@ -823,30 +821,19 @@ def render_loop_svg(result):
     center_y, radius = 216, 145
     exchanger_x = 445
     loops = (
-        ("water", "WATER", "#68e0c1", 300, 2, "Heat exchanger · water", (
-            (0, "IATCS load return", 155, 216, 81, 211),
-            (1, "Water pump discharge", 300, 71, 300, 30),
-            (3, "IATCS load supply", 300, 361, 300, 390),
-        )),
-        ("ammonia", "NH₃", "#6bb7ff", 590, 0, "Heat exchanger · ammonia", (
-            (1, "Ammonia pump discharge", 590, 71, 590, 30),
-            (2, "Radiator inlet", 735, 216, 809, 211),
-            (3, "Radiator outlet", 590, 361, 590, 390),
-        )),
+        ("water", "WATER", "#68e0c1", 300,
+         ((155, 216, "IATCS load", 100, 220), (300, 71, "Water pump", 300, 49)),
+         ((209, 132), (391, 132), (300, 332))),
+        ("ammonia", "NH₃", "#6bb7ff", 590,
+         ((590, 71, "Ammonia pump", 590, 49), (735, 216, "Radiator", 790, 220)),
+         ((499, 132), (681, 132), (590, 332))),
     )
     svg = [
-        '<svg viewBox="0 0 890 455" role="img" aria-label="Water and ammonia coolant loops sharing a heat exchanger">',
+        '<svg viewBox="0 24 890 360" role="img" aria-label="Water and ammonia coolant loops sharing a heat exchanger">',
     ]
 
-    def telemetry(station, label, x, y, color):
-        reading = f'{station["Temperature (°C)"]:.1f}°C · {station["Pressure (kPa)"]} kPa'
-        return (
-            f'<text x="{x}" y="{y}" fill="#e7f2f4" font-size="12">{label}</text>'
-            f'<text x="{x}" y="{y + 18}" fill="{color}" font-size="12" font-weight="600">{reading}</text>'
-        )
-
     svg.append('<g text-anchor="middle" font-family="ui-monospace, Menlo, monospace">')
-    for loop, title, color, center_x, shared_index, shared_label, nodes in loops:
+    for loop, title, color, center_x, nodes, reading_positions in loops:
         stations = result[f"{loop}_stations"]
         mass_flow = result[f"{loop}_flow"]
         orbit_duration = 2.0 / mass_flow
@@ -861,21 +848,29 @@ def render_loop_svg(result):
                 f'--start-angle:{angle}deg; --orbit-duration:{orbit_duration:.3f}s"/>'
             )
         svg.append(
-            f'<text x="{center_x}" y="157" fill="{color}" font-size="18" font-weight="700">{title}</text>'
+            f'<text x="{center_x}" y="220" fill="{color}" font-size="18" font-weight="700">{title}</text>'
         )
-        for index, label, node_x, node_y, label_x, label_y in nodes:
+        for node_x, node_y, label, label_x, label_y in nodes:
             svg.append(
                 f'<circle cx="{node_x}" cy="{node_y}" r="8" fill="#101d24" '
                 f'stroke="{color}" stroke-width="3"/>'
             )
-            svg.append(telemetry(stations[index], label, label_x, label_y, color))
-        svg.append(telemetry(stations[shared_index], shared_label, center_x, 211, color))
+            svg.append(
+                f'<text x="{label_x}" y="{label_y}" fill="#e7f2f4" font-size="13">{label}</text>'
+            )
+        for station, (x, y) in zip(stations, reading_positions):
+            reading = f'{station["Temperature (°C)"]:.1f}°C · {station["Pressure (kPa)"]} kPa'
+            svg.append(
+                f'<text x="{x}" y="{y}" fill="{color}" font-size="12" font-weight="600">'
+                f'<title>{station["Connection"]}</title>{reading}</text>'
+            )
 
     svg.extend([
         f'<circle cx="{exchanger_x}" cy="{center_y}" r="11" fill="#101d24"/>',
         '<path d="M445 205 A11 11 0 0 0 445 227" fill="none" stroke="#68e0c1" stroke-width="3"/>',
         '<path d="M445 205 A11 11 0 0 1 445 227" fill="none" stroke="#6bb7ff" stroke-width="3"/>',
-        '<text x="445" y="440" fill="#b9d1d2" font-size="12">Heat exchanger · water / ammonia interface</text>',
+        '<rect x="382" y="233" width="126" height="28" rx="8" fill="#101d24"/>',
+        '<text x="445" y="252" fill="#e7f2f4" font-size="13">Heat exchanger</text>',
         '</g></svg>',
     ])
     return "".join(svg)
@@ -1065,7 +1060,7 @@ with tab_ops:
         f"""
         <div class="panel">
           <div class="panel-head">
-            <div><div class="panel-title">Two-loop circulation map</div><div class="panel-note">Station-by-station temperature and pressure · flow direction shown by arrows</div></div>
+            <div><div class="panel-title">Two-loop circulation map</div><div class="panel-note">Temperature and pressure along each connection · arrows show flow direction</div></div>
             <div class="signal"><span class="dot"></span>LIVE MODEL</div>
           </div>
           {render_loop_svg(result)}
@@ -1083,7 +1078,7 @@ with tab_ops:
     with right:
         st.markdown("#### Ammonia loop · station telemetry")
         st.dataframe(result["ammonia_stations"], width="stretch", hide_index=True)
-    st.caption("Density is estimated with a simplified temperature relationship.")
+    st.caption("Density is calculated from the temperature and pressure of each connection.")
 
 with tab_learn:
     st.markdown("### Follow the heat")
